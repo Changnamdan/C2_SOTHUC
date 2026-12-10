@@ -1,797 +1,365 @@
 <!DOCTYPE html>
-<html lang="vi">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Trang Thống Kê Kết Quả Học Sinh (Đồng Bộ Tự Động)</title>
-  <style>
-    :root {
-      --bg: #f4f7fb;
-      --card: #ffffff;
-      --primary: #1e40af;
-      --primary-light: #dbeafe;
-      --accent: #0f766e;
-      --danger: #b91c1c;
-      --warning: #b45309;
-      --text: #1e293b;
-      --muted: #64748b;
-      --border: #e2e8f0;
-    }
-    * { box-sizing: border-box; font-family: 'Segoe UI', Roboto, Arial, sans-serif; }
-    body { margin: 0; background: var(--bg); color: var(--text); }
-    header {
-      background: linear-gradient(135deg, #1e3a8a, #2563eb);
-      color: #fff;
-      padding: 20px 28px;
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
-    }
-    header h1 { margin: 0; font-size: 1.4rem; }
-    header p { margin: 4px 0 0; font-size: 0.9rem; opacity: 0.92; }
-    .container { max-width: 1200px; margin: 24px auto; padding: 0 16px; }
-    .cards {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-      gap: 16px;
-      margin-bottom: 22px;
-    }
-    .card {
-      background: var(--card);
-      border-radius: 12px;
-      padding: 18px 20px;
-      border: 1px solid var(--border);
-      box-shadow: 0 1px 4px rgba(0,0,0,0.04);
-    }
-    .card .label { font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; }
-    .card .value { font-size: 1.75rem; font-weight: 700; color: var(--primary); }
-    .card .sub { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
-
-    .panel {
-      background: var(--card);
-      border-radius: 12px;
-      padding: 20px;
-      border: 1px solid var(--border);
-      margin-bottom: 22px;
-      box-shadow: 0 1px 4px rgba(0,0,0,0.04);
-    }
-    .panel-header {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      margin-bottom: 16px;
-    }
-    .panel-header h2 { margin: 0; font-size: 1.1rem; }
-
-    .controls { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-    input[type="text"], input[type="number"], select {
-      padding: 8px 12px;
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      font-size: 0.9rem;
-      outline: none;
-    }
-    input:focus, select:focus { border-color: var(--primary); }
-    button {
-      padding: 8px 14px;
-      border: none;
-      border-radius: 8px;
-      font-size: 0.9rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: 0.15s;
-    }
-    .btn-primary { background: var(--primary); color: #fff; }
-    .btn-primary:hover { background: #1d4ed8; }
-    .btn-success { background: var(--accent); color: #fff; }
-    .btn-success:hover { background: #115e59; }
-    .btn-outline { background: #fff; color: var(--text); border: 1px solid #cbd5e1; }
-    .btn-outline:hover { background: #f1f5f9; }
-    .btn-danger { background: #fee2e2; color: var(--danger); }
-    .btn-danger:hover { background: #fecaca; }
-
-    .sync-bar {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      align-items: center;
-    }
-    .sync-status {
-      font-size: 0.86rem;
-      padding: 6px 12px;
-      border-radius: 8px;
-      background: #f1f5f9;
-      color: #334155;
-      border: 1px solid #e2e8f0;
-    }
-    .sync-ok { background: #dcfce7; color: #166534; border-color: #bbf7d0; }
-    .sync-err { background: #fee2e2; color: #991b1b; border-color: #fecaca; }
-    .sync-ing { background: #dbeafe; color: #1e40af; border-color: #bfdbfe; }
-
-    .chart-box {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 16px;
-      align-items: end;
-      height: 170px;
-      padding: 16px 12px 8px;
-      background: #f8fafc;
-      border-radius: 10px;
-      border: 1px dashed #cbd5e1;
-    }
-    .bar-col { display: flex; flex-direction: column; align-items: center; height: 100%; justify-content: flex-end; }
-    .bar {
-      width: 56px;
-      border-radius: 8px 8px 0 0;
-      transition: height 0.3s ease;
-      display: flex;
-      align-items: flex-start;
-      justify-content: center;
-      color: #fff;
-      font-weight: 700;
-      font-size: 0.85rem;
-      padding-top: 6px;
-      min-height: 24px;
-    }
-    .bar-label { margin-top: 8px; font-size: 0.85rem; font-weight: 600; color: var(--text); text-align: center; }
-
-    .table-wrap { overflow-x: auto; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
-    th, td { padding: 11px 12px; text-align: left; border-bottom: 1px solid var(--border); }
-    th { background: #f8fafc; font-weight: 700; color: #334155; }
-    tr:hover { background: #f8fafc; }
-    .badge {
-      padding: 4px 10px;
-      border-radius: 999px;
-      font-size: 0.78rem;
-      font-weight: 700;
-      display: inline-block;
-    }
-    .b-gioi { background: #dcfce7; color: #166534; }
-    .b-kha { background: #dbeafe; color: #1e40af; }
-    .b-tb { background: #fef3c7; color: #92400e; }
-    .b-yeu { background: #fee2e2; color: #991b1b; }
-
-    .form-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-      gap: 10px;
-      margin-bottom: 12px;
-    }
-    .modal-backdrop {
-      display: none;
-      position: fixed;
-      inset: 0;
-      background: rgba(15, 23, 42, 0.55);
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-      z-index: 50;
-    }
-    .modal {
-      background: #fff;
-      border-radius: 12px;
-      max-width: 580px;
-      width: 100%;
-      padding: 20px;
-      box-shadow: 0 10px 30px rgba(0,0,0,0.2);
-    }
-    textarea {
-      width: 100%;
-      height: 150px;
-      padding: 10px;
-      border: 1px solid #cbd5e1;
-      border-radius: 8px;
-      font-family: monospace;
-      font-size: 0.85rem;
-      margin: 10px 0;
-    }
-  </style>
-</head>
-<body>
-
-<header>
-  <div>
-    <h1>BẢNG THỐNG KÊ KẾT QUẢ HỌC SINH</h1>
-    <p>Giáo viên: <strong>Trần Thị Thu Chẳng</strong> — Trường THCS Nam Đàn</p>
-  </div>
-  <div class="controls">
-    <button class="btn-primary" onclick="syncFromAppsScript(true)">🔄 Đồng bộ ngay</button>
-    <button class="btn-outline" onclick="openImportModal()">📥 Nhập CSV / JSON</button>
-    <button class="btn-success" onclick="exportCSV()">📤 Xuất Excel (CSV)</button>
-    <button class="btn-outline" onclick="loadSampleData()">🧪 Dữ liệu mẫu</button>
-  </div>
-</header>
-
-<div class="container">
-  <!-- Thanh kết nối tự động Google Apps Script -->
-  <div class="panel">
-    <div class="panel-header" style="margin-bottom: 10px;">
-      <h2>Kết nối tự động Google Apps Script</h2>
-      <span class="sync-status" id="syncStatus">Đang khởi tạo kết nối...</span>
-    </div>
-    <div class="sync-bar">
-      <input
-        type="text"
-        id="scriptUrlInput"
-        style="flex: 1; min-width: 280px;"
-        placeholder="Dán link Web App Google Apps Script (.../exec)"
-      />
-      <select id="autoRefreshSelect" onchange="setupAutoRefresh()">
-        <option value="0">Tự động làm mới: Tắt</option>
-        <option value="15000" selected>Mỗi 15 giây</option>
-        <option value="30000">Mỗi 30 giây</option>
-        <option value="60000">Mỗi 60 giây</option>
-      </select>
-      <button class="btn-outline" onclick="saveScriptUrl()">Lưu link</button>
-    </div>
-    <p style="margin: 10px 0 0; font-size: 0.82rem; color: var(--muted);">
-      Lưu ý: Link Apps Script phải được triển khai dạng <strong>Web app</strong> với quyền truy cập <strong>Anyone (Bất kỳ ai)</strong> và có hàm <code>doGet(e)</code> trả về JSON danh sách kết quả học sinh.
-    </p>
-  </div>
-
-  <!-- Thẻ thống kê tổng quan -->
-  <div class="cards">
-    <div class="card">
-      <div class="label">Tổng số học sinh</div>
-      <div class="value" id="statTotal">0</div>
-      <div class="sub" id="statClasses">0 lớp tham gia</div>
-    </div>
-    <div class="card">
-      <div class="label">Điểm trung bình</div>
-      <div class="value" id="statAvg">0.0</div>
-      <div class="sub">Thang điểm 10</div>
-    </div>
-    <div class="card">
-      <div class="label">Điểm cao nhất / thấp nhất</div>
-      <div class="value" id="statMinMax">0 / 0</div>
-      <div class="sub" id="statTopStudent">Chưa có dữ liệu</div>
-    </div>
-    <div class="card">
-      <div class="label">Tỉ lệ đạt (≥ 5.0 điểm)</div>
-      <div class="value" id="statPassRate">0%</div>
-      <div class="sub" id="statPassCount">0/0 học sinh</div>
-    </div>
-  </div>
-
-  <!-- Biểu đồ phân bố xếp loại -->
-  <div class="panel">
-    <div class="panel-header">
-      <h2>Phân bố xếp loại học lực</h2>
-    </div>
-    <div class="chart-box">
-      <div class="bar-col">
-        <div class="bar" id="barGioi" style="height: 24px; background: #16a34a;">0</div>
-        <div class="bar-label">Giỏi (8.0 – 10)</div>
-      </div>
-      <div class="bar-col">
-        <div class="bar" id="barKha" style="height: 24px; background: #2563eb;">0</div>
-        <div class="bar-label">Khá (6.5 – 7.9)</div>
-      </div>
-      <div class="bar-col">
-        <div class="bar" id="barTB" style="height: 24px; background: #d97706;">0</div>
-        <div class="bar-label">Trung bình (5.0 – 6.4)</div>
-      </div>
-      <div class="bar-col">
-        <div class="bar" id="barYeu" style="height: 24px; background: #dc2626;">0</div>
-        <div class="bar-label">Chưa đạt (&lt; 5.0)</div>
-      </div>
-    </div>
-  </div>
-
-  <!-- Thêm kết quả thủ công -->
-  <div class="panel">
-    <div class="panel-header">
-      <h2>Thêm kết quả học sinh</h2>
-    </div>
-    <div class="form-grid">
-      <input type="text" id="inName" placeholder="Họ và tên học sinh *" />
-      <input type="text" id="inClass" placeholder="Lớp (VD: 7A) *" />
-      <input type="number" id="inCorrect" placeholder="Số câu đúng" min="0" />
-      <input type="number" id="inTotal" placeholder="Tổng số câu" min="1" value="10" />
-      <input type="number" id="inScore" placeholder="Điểm (tự tính nếu trống)" step="0.1" min="0" max="10" />
-      <input type="text" id="inTime" placeholder="Thời gian (VD: 04:25)" />
-      <button class="btn-primary" onclick="addRecord()">+ Thêm vào bảng</button>
-    </div>
-  </div>
-
-  <!-- Bảng chi tiết -->
-  <div class="panel">
-    <div class="panel-header">
-      <h2>Danh sách kết quả chi tiết</h2>
-      <div class="controls">
-        <input type="text" id="searchInput" placeholder="Tìm theo tên học sinh..." oninput="render()" />
-        <select id="classFilter" onchange="render()">
-          <option value="ALL">Tất cả các lớp</option>
-        </select>
-        <select id="sortSelect" onchange="render()">
-          <option value="time_desc">Mới nhất trước</option>
-          <option value="score_desc">Điểm cao → thấp</option>
-          <option value="score_asc">Điểm thấp → cao</option>
-          <option value="name_asc">Tên A → Z</option>
-        </select>
-        <button class="btn-danger" onclick="clearAll()">Xóa bộ nhớ cục bộ</button>
-      </div>
-    </div>
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>STT</th>
-            <th>Họ và tên</th>
-            <th>Lớp</th>
-            <th>Số câu đúng</th>
-            <th>Điểm</th>
-            <th>Xếp loại</th>
-            <th>Thời gian làm</th>
-            <th>Ngày nộp</th>
-            <th>Thao tác</th>
-          </tr>
-        </thead>
-        <tbody id="tableBody"></tbody>
-      </table>
-    </div>
-  </div>
-</div>
-
-<!-- Modal nhập dữ liệu hàng loạt -->
-<div class="modal-backdrop" id="importModal">
-  <div class="modal">
-    <h3 style="margin-top:0;">Nhập dữ liệu kết quả (CSV hoặc JSON)</h3>
-    <p style="font-size:0.88rem; color:#475569;">
-      Dán nội dung file CSV (mỗi dòng: <code>Họ tên,Lớp,Số câu đúng,Tổng câu,Điểm,Thời gian</code>) hoặc mảng JSON:
-    </p>
-    <textarea id="importText" placeholder="Nguyễn Văn An,7A,9,10,9.0,03:45&#10;Trần Thị Bình,7A,7,10,7.0,04:12"></textarea>
-    <div style="display:flex; justify-content:flex-end; gap:10px;">
-      <button class="btn-outline" onclick="closeImportModal()">Đóng</button>
-      <button class="btn-primary" onclick="processImport()">Nhập dữ liệu</button>
-    </div>
-  </div>
-</div>
-
+<html lang="vi"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Trang giáo viên – Điểm và thống kê Vương Quốc Số Thực</title>
+<style>
+:root{--bg:#f4f1ea;--card:#fff;--ink:#1f2a37;--line:#cfd6d2;--soft:#e8f1ee;--pri:#0e6b60;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15171c;--card:#22262e;--ink:#eef1f5;--line:#3b4250;--soft:#2c323c;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#15171c;--card:#22262e;--ink:#eef1f5;--line:#3b4250;--soft:#2c323c;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:"Times New Roman",Times,serif;font-size:18px;line-height:1.45}
+#app{max-width:1040px;margin:0 auto;padding:12px}h1,h2{margin:.3em 0;color:var(--pri)}h1{font-size:1.5rem}h2{font-size:1.2rem;margin-top:1.2em}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:10px 0}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.sp{justify-content:space-between}
+.btn{font:inherit;font-size:.85rem;font-weight:bold;background:var(--pri);color:#fff;border:0;border-radius:10px;padding:7px 14px;cursor:pointer}.btn.o{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+input,select{font:inherit;font-size:.9rem;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:5px 8px}
+.tc{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:10px 0}
+.sc{background:var(--soft);border:1px solid var(--line);border-top:5px solid var(--pri);border-radius:12px;padding:10px 14px}.sc.w{background:var(--card)}.sn{font-size:2rem;font-weight:bold;color:var(--pri)}.sn small{font-size:1rem;font-weight:normal;color:var(--ink)}
+.mut{font-size:.82rem;opacity:.78}.bar{height:12px;background:var(--soft);border-radius:8px;overflow:hidden;margin:6px 0}.bar i{display:block;height:100%}
+.gb{display:flex;align-items:center;gap:6px;margin:3px 0}.gb span{display:block;height:16px;border-radius:0 6px 6px 0}.gb b{font-size:.75rem}.dot{display:inline-block;width:.7rem;height:.7rem;border-radius:3px;margin:0 4px 0 10px}
+table{border-collapse:collapse;width:100%}th{font-size:.75rem;text-align:left;opacity:.85;letter-spacing:.04em;background:var(--soft)}td,th{border-bottom:1px solid var(--soft);padding:6px 8px;vertical-align:top}.wrap{overflow-x:auto}
+.chip{background:#ffe8b0;color:#6b4a00;border-radius:8px;padding:1px 8px;margin:2px;display:inline-block;font-size:.8rem}.err{color:#d6453d;font-weight:bold}
+.pt{font-size:1.15rem;font-weight:bold;color:var(--pri)}.tag{border-radius:8px;padding:1px 8px;font-size:.8rem;font-weight:bold;color:#fff;white-space:nowrap}
+.t1{background:#1e8449}.t2{background:#2e86c1}.t3{background:#d99a1e}.t4{background:#cc4b44}
+.warn{background:#fff6dc;color:#5b4300;border:1px solid #e6c874;border-radius:12px;padding:10px 14px;margin:10px 0}.warn li{margin:3px 0}
+.sub-badge{display:inline-block;background:var(--soft);color:var(--pri);border-radius:8px;padding:2px 8px;font-size:.78rem;font-weight:bold}
+</style></head><body><div id="app"></div>
 <script>
-  const DEFAULT_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbzMXW6_DUzlx1TL8aQeij6ExsipPm3QRm4EnLkHSAJmAfhA738jvx1Jwe0bnGaro7oV/exec';
-  const STORAGE_KEY = 'thcs_namdan_student_results_v1';
-  const URL_STORAGE_KEY = 'thcs_namdan_apps_script_url_v1';
+// Đường dẫn Web App đồng bộ trực tiếp với file trò chơi Vương Quốc Số Thực (index_3.html)
+const GAS_URL='https://script.google.com/macros/s/AKfycbzMXW6_DUzlx1TL8aQeij6ExsipPm3QRm4EnLkHSAJmAfhA738jvx1Jwe0bnGaro7oV/exec';
 
-  let records = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-  let refreshTimer = null;
+// 5 dạng kiến thức Chương II: Số thực (Toán 7 KNTT) khớp với trò chơi Vương Quốc Số Thực
+const DN5=[
+  '',
+  'Dạng 1: Số thập phân & Làm tròn',
+  'Dạng 2: Căn bậc hai & Số vô tỉ',
+  'Dạng 3: Tập ℝ & So sánh số thực',
+  'Dạng 4: Giá trị tuyệt đối',
+  'Dạng 5: Bài tập tổng hợp Chương II'
+];
+const TIP5=[
+  '',
+  'Ôn: nhận biết số thập phân hữu hạn, vô hạn tuần hoàn (chu kỳ), quy tắc làm tròn và ước lượng kết quả.',
+  'Ôn: định nghĩa căn bậc hai số học (x ≥ 0, x² = a), phân biệt số hữu tỉ ℚ và số vô tỉ I.',
+  'Ôn: quan hệ ℕ ⊂ ℤ ⊂ ℚ ⊂ ℝ, biểu diễn trên trục số và đổi chiều khi so sánh hai số âm.',
+  'Ôn: |x| = x nếu x ≥ 0, |x| = -x nếu x < 0; khoảng cách |b - a| và tìm x chứa dấu giá trị tuyệt đối.',
+  'Ôn: kết hợp giá trị tuyệt đối, căn bậc hai, bất đẳng thức tam giác |a + b| ≤ |a| + |b| và tìm GTLN/GTNN.'
+];
+const DN4=['','Dạng 1: Số thập phân & Làm tròn','Dạng 2: Căn bậc hai & Số vô tỉ','Dạng 3: Tập ℝ & So sánh','Dạng 4: Giá trị tuyệt đối'];
+const TIP4=['',TIP5[1],TIP5[2],TIP5[3],TIP5[4]];
 
-  const urlInput = document.getElementById('scriptUrlInput');
-  urlInput.value = localStorage.getItem(URL_STORAGE_KEY) || DEFAULT_SCRIPT_URL;
+const CC=['#cc4b44','#0e6b60','#d99a1e','#4b6fcc','#8a4bcc','#2d9d78'];
+const $=s=>document.querySelector(s),esc=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ld=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}};
+const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+const url=()=>ld('gv_url_sothuc','')||GAS_URL,fm=n=>String(Math.round((+n||0)*10)/10).replace('.',',');
+let DATA=[],RAW_COUNT=0,CF='',NQ='',CLS=[],TT='',ST='',N0=null,AUTO=ld('gv_auto',true),timer=null,BUSY=false,ND=5;
+const DN=()=>ND==4?DN4:DN5,TIP=()=>ND==4?TIP4:TIP5,DS=()=>Array.from({length:ND},(_,i)=>i+1);
 
-  function setSyncStatus(text, type = '') {
-    const el = document.getElementById('syncStatus');
-    el.textContent = text;
-    el.className = 'sync-status ' + (type ? 'sync-' + type : '');
-  }
+function mapTopicNameToIdx(rawTopic){
+  const s=String(rawTopic||'').toLowerCase();
+  if(s.includes('thập phân')||s.includes('thap phan')||s.includes('làm tròn')||s.includes('lam tron'))return 1;
+  if(s.includes('căn bậc hai')||s.includes('can bac hai')||s.includes('vô tỉ')||s.includes('vo ti'))return 2;
+  if(s.includes('tập ℝ')||s.includes('tập r')||s.includes('so sánh')||s.includes('so sanh')||s.includes('trục số'))return 3;
+  if(s.includes('tuyệt đối')||s.includes('tuyet doi'))return 4;
+  if(s.includes('tổng hợp')||s.includes('tong hop'))return 5;
+  return 0;
+}
 
-  function saveScriptUrl() {
-    const val = urlInput.value.trim();
-    if (!val) {
-      alert('Vui lòng nhập link Apps Script!');
-      return;
+function parseStageNum(aiStr){
+  const m=String(aiStr||'').match(/ải\s*([1-4])/i);
+  return m?Number(m[1]):0;
+}
+
+// Chuẩn hóa và gộp nhiều lượt nộp bài của cùng 1 học sinh từ trò chơi Vương Quốc Số Thực (index_3.html)
+function normalizeAndGroup(rawList){
+  const arr=Array.isArray(rawList)?rawList:[];
+  const map={};
+
+  arr.forEach(r=>{
+    if(!r||typeof r!=='object')return;
+    const name=String(r.hoTen||r['Họ và tên']||r.name||'').trim();
+    if(!name)return;
+    const cls=String(r.lop||r['Lớp']||r.className||r.cls||'7A').trim()||'7A';
+    const key=name.toLowerCase()+'__'+cls.toLowerCase();
+
+    if(!map[key]){
+      map[key]={
+        name,
+        cls,
+        role:String(r.lopNhanVat||r['Lớp nhân vật']||'').trim(),
+        stageBest:{},        // Lưu số câu đúng cao nhất từng ải (1..4)
+        stageStars:{},       // Lưu số sao cao nhất từng ải (1..4)
+        attempts:0,
+        lastTime:'',
+        lastLevel:'',
+        st:{1:{t:0,r:0},2:{t:0,r:0},3:{t:0,r:0},4:{t:0,r:0},5:{t:0,r:0}},
+        nd:5,
+        directScore:null,
+        directStages:0,
+        directAll:false,
+        directStars:null,
+        directLevel:null
+      };
     }
-    localStorage.setItem(URL_STORAGE_KEY, val);
-    syncFromAppsScript(true);
-  }
 
-  function save() {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
-  }
+    const g=map[key];
+    g.attempts+=1;
+    if(r.lopNhanVat||r['Lớp nhân vật'])g.role=String(r.lopNhanVat||r['Lớp nhân vật']).trim();
+    const ts=String(r.timestamp||r['Thời gian']||r.thoiGian||'').trim();
+    if(ts)g.lastTime=ts;
+    const dk=String(r.doKho||r['Độ khó']||r.chosenLevel||'').trim();
+    if(dk)g.lastLevel=dk;
 
-  function pickField(obj, keys, fallback = '') {
-    for (const k of keys) {
-      if (obj[k] !== undefined && obj[k] !== null && String(obj[k]).trim() !== '') {
-        return obj[k];
+    // 1. Lấy dữ liệu từng lượt chơi từ index_3.html (soCauDung / tongSoCau / aiDaChoi)
+    const stageCorrect=r.soCauDung!=null?Number(r.soCauDung):(r['Số câu đúng']!=null?Number(r['Số câu đúng']):null);
+    const stageTotal=r.tongSoCau!=null?Number(r.tongSoCau):(r['Tổng số câu']!=null?Number(r['Tổng số câu']):10);
+    const aiStr=String(r.aiDaChoi||r['Ải đã chơi']||'');
+    const stNum=parseStageNum(aiStr);
+
+    if(stageCorrect!=null && !isNaN(stageCorrect)){
+      if(stNum>=1 && stNum<=4){
+        const prevC=g.stageBest[stNum]||0;
+        if(stageCorrect>prevC)g.stageBest[stNum]=stageCorrect;
+        const starsEarned=stageCorrect>=9?3:(stageCorrect>=8?2:(stageCorrect>=6?1:0));
+        const prevS=g.stageStars[stNum]||0;
+        if(starsEarned>prevS)g.stageStars[stNum]=starsEarned;
+      }else{
+        // Trường hợp chơi "Kho ôn tập" hoặc lượt không gắn số ải cụ thể
+        g.extraCorrect=(g.extraCorrect||0)+stageCorrect;
       }
     }
-    return fallback;
-  }
 
-  function normalizeRow(raw, idx = 0) {
-    const name = String(pickField(raw, [
-      'name', 'hoTen', 'ho_ten', 'Họ và tên', 'Họ tên', 'họ và tên', 'hocSinh', 'hoc_sinh', 'studentName'
-    ], '')).trim();
-    if (!name) return null;
-
-    const className = String(pickField(raw, [
-      'className', 'class', 'lop', 'Lớp', 'lớp', 'tenLop', 'ten_lop'
-    ], 'Chưa rõ')).trim() || 'Chưa rõ';
-
-    const correctRaw = pickField(raw, [
-      'correct', 'soCauDung', 'so_cau_dung', 'Số câu đúng', 'cauDung', 'cau_dung', 'rightAnswers'
-    ], '-');
-    const totalRaw = pickField(raw, [
-      'total', 'tongCau', 'tong_cau', 'tongSoCau', 'tong_so_cau', 'Tổng số câu', 'Tổng câu', 'totalQuestions'
-    ], '-');
-
-    const correct = correctRaw === '-' ? '-' : parseInt(correctRaw, 10);
-    const total = totalRaw === '-' ? '-' : parseInt(totalRaw, 10);
-
-    let scoreRaw = pickField(raw, [
-      'score', 'diem', 'Điểm', 'điểm', 'points', 'mark'
-    ], NaN);
-    let score = parseFloat(String(scoreRaw).replace(',', '.'));
-    if (isNaN(score) && !isNaN(correct) && !isNaN(total) && total > 0) {
-      score = Math.round((correct / total) * 100) / 10;
+    // 2. Lấy chi tiết từng dạng bài (chiTietDangBai từ index_3.html hoặc wrongByTopic/totalByTopic)
+    let chiTiet=r.chiTietDangBai;
+    if(typeof chiTiet==='string'){
+      try{chiTiet=JSON.parse(chiTiet)}catch(e){chiTiet=null}
     }
-    if (isNaN(score)) score = 0;
-    score = Math.min(10, Math.max(0, score));
+    if(Array.isArray(chiTiet) && chiTiet.length){
+      chiTiet.forEach(item=>{
+        const idx=mapTopicNameToIdx(item.dangBai||item.topic||'');
+        if(idx>=1 && idx<=5){
+          const daLam=Number(item.daLam||item.total||0)||0;
+          const lamSai=Number(item.lamSai||item.wrong||0)||0;
+          g.st[idx].t+=daLam;
+          g.st[idx].r+=Math.max(0,daLam-lamSai);
+        }
+      });
+    }else if(Array.isArray(r.wrongByTopic)){
+      // Đồng bộ mảng 5 phần tử tích lũy mới nhất từ index_3.html
+      const wArr=r.wrongByTopic;
+      const tArr=Array.isArray(r.totalByTopic)?r.totalByTopic:null;
+      for(let d=1;d<=5;d++){
+        const wVal=Number(wArr[d-1])||0;
+        const tVal=tArr?(Number(tArr[d-1])||wVal):Math.max(g.st[d].t,wVal);
+        if(tVal>=g.st[d].t){
+          g.st[d].t=tVal;
+          g.st[d].r=Math.max(0,tVal-wVal);
+        }
+      }
+    }else{
+      // Fallback đọc chuỗi "Các dạng bài làm sai" từ cột Google Sheet
+      const wrongStr=String(r.cacDangBaiLamSai||r['Các dạng bài làm sai']||'');
+      if(wrongStr && wrongStr!=='Không có'){
+        wrongStr.split(',').forEach(part=>{
+          const idx=mapTopicNameToIdx(part);
+          if(idx>=1 && idx<=5){
+            g.st[idx].t+=1;
+          }
+        });
+      }
+    }
 
-    const duration = String(pickField(raw, [
-      'duration', 'time', 'thoiGian', 'thoi_gian', 'thoiGianLam', 'thoi_gian_lam', 'Thời gian làm', 'Thời gian'
-    ], '--:--')).trim() || '--:--';
+    // 3. Lưu thêm thông tin tổng hợp nếu dòng dữ liệu có sẵn
+    if(r.completedStages!=null)g.directStages=Math.max(g.directStages,Number(r.completedStages)||0);
+    if(r.completedAll4)g.directAll=true;
+    if(r.stars!=null)g.directStars=Math.max(g.directStars||0,Number(r.stars)||0);
+    if(r.level!=null)g.directLevel=Math.max(g.directLevel||1,Number(r.level)||1);
+    if(r.total10!=null||r.score!=null){
+      let s=r.total10!=null?+r.total10:+r.score;
+      if(s>10)s=s/10;
+      g.directScore=Math.round(s*10)/10;
+    }
+  });
 
-    const submittedAt = String(pickField(raw, [
-      'submittedAt', 'timestamp', 'ngayNop', 'ngay_nop', 'Ngày nộp', 'thoiDiem', 'thoi_diem', 'date'
-    ], new Date().toLocaleString('vi-VN'))).trim();
+  return Object.values(map).map(g=>{
+    const stageKeys=Object.keys(g.stageBest).map(Number);
+    const passedStages=stageKeys.filter(k=>g.stageBest[k]>=6).length;
+    const stages=Math.max(passedStages,g.directStages);
+    const all=g.directAll || stages>=4;
+
+    // Tổng câu đúng tốt nhất trên 4 ải (tối đa 40 câu)
+    const sumBest4=stageKeys.reduce((s,k)=>s+(g.stageBest[k]||0),0);
+    const c40=stageKeys.length?Math.min(40,sumBest4):null;
+
+    // Quy đổi điểm thang 10: mỗi ải 10 câu tối đa 2.5 điểm => 40 câu = 10 điểm
+    let score=0;
+    if(g.directScore!=null){
+      score=g.directScore;
+    }else if(c40!=null){
+      score=Math.round((c40/40)*10*10)/10;
+    }
+
+    // Tổng sao (tối đa 12 sao cho 4 ải)
+    const sumStars=stageKeys.reduce((s,k)=>s+(g.stageStars[k]||0),0);
+    const stars=Math.max(sumStars,g.directStars||0);
+    const totalCorrectAll=sumBest4+(g.extraCorrect||0);
+    const level=g.directLevel||(1+Math.floor(totalCorrectAll/7));
 
     return {
-      id: raw.id || `${name}_${className}_${submittedAt}_${idx}`,
-      name,
-      className,
-      correct: isNaN(correct) ? '-' : correct,
-      total: isNaN(total) ? '-' : total,
+      name:g.name,
+      cls:g.cls,
+      role:g.role,
+      attempts:g.attempts,
+      stages,
+      all,
+      c40,
+      stars,
+      level,
       score,
-      duration,
-      submittedAt
+      lastTime:g.lastTime,
+      lastLevel:g.lastLevel,
+      st:g.st,
+      nd:5
     };
-  }
+  });
+}
 
-  function extractRowsFromPayload(data) {
-    if (Array.isArray(data)) return data;
-    if (data && typeof data === 'object') {
-      for (const key of ['data', 'records', 'results', 'items', 'students', 'rows']) {
-        if (Array.isArray(data[key])) return data[key];
-      }
+async function load(){
+  const u=url();
+  if(!u){ST='Hãy nhập đường dẫn Web App ở phần Cài đặt bên dưới.';return render()}
+  if(BUSY)return;
+  BUSY=true;ST='Đang tải dữ liệu từ Google Sheets…';render();
+  try{
+    const mk=ld('gv_pw','');
+    const sep=u.includes('?')?'&':'?';
+    const fetchUrl=u+sep+(mk?'mk='+encodeURIComponent(mk)+'&':'')+'t='+Date.now();
+    const r=await fetch(fetchUrl);
+    const a=await r.json();
+    if(a&&a.error){
+      ST='⚠ '+a.error;N0=null;
+    }else{
+      const rawArr=Array.isArray(a)?a:(a.data||a.records||a.rows||[]);
+      RAW_COUNT=rawArr.length;
+      DATA=normalizeAndGroup(rawArr);
+      N0=DATA.length;
+      TT=new Date().toLocaleTimeString('vi-VN');
+      ST='';
     }
-    return [];
+  }catch(e){
+    ST='⚠ Không tải được kết quả. Kiểm tra đường dẫn Web App (quyền “Bất kỳ ai”) và kết nối mạng.';
+    N0=null;
+  }
+  BUSY=false;render();
+}
+
+function setAuto(v){AUTO=v;sv('gv_auto',v);clearInterval(timer);if(v)timer=setInterval(()=>{if(!document.hidden&&document.activeElement.tagName!='INPUT')load()},60000)}
+function saveCfg(){sv('gv_url_sothuc',$('#gu').value.trim());sv('gv_pw',$('#gp').value);load()}
+function setSz(i,v){const z=ld('gv_sz',{});z[CLS[i]]=Math.max(0,+v||0);sv('gv_sz',z);render()}
+function setNq(v){NQ=v;render();const e=$('#nq');if(e){e.focus();e.setSelectionRange(v.length,v.length)}}
+function openTest(){const u=url();if(u){const mk=ld('gv_pw','');window.open(u+(u.includes('?')?'&':'?')+(mk?'mk='+encodeURIComponent(mk):''),'_blank')}}
+
+async function sendTest(){
+  const u=url();
+  if(!u){ST='⚠ Chưa có đường dẫn Web App.';return render()}
+  const p={
+    action:'submit',
+    hoTen:'Học sinh thử',
+    lop:'THỬ',
+    lopNhanVat:'🦊 Chiến binh',
+    aiDaChoi:'Ải 1: Thung lũng Thập Phân',
+    doKho:'Dễ',
+    soCauDung:8,
+    tongSoCau:10,
+    cacDangBaiLamSai:'Số thập phân & làm tròn',
+    chiTietDangBai:[{dangBai:'Số thập phân & làm tròn',daLam:10,lamSai:2}]
+  };
+  try{
+    await fetch(u,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(p)});
+  }catch(e){}
+  ST='Đã gửi bản ghi thử theo chuẩn Vương Quốc Số Thực, đang tải lại…';render();setTimeout(load,3500);
+}
+
+const tot=(r,d)=>r.st[d]?r.st[d].t:0,wr=(r,d)=>r.st[d]?r.st[d].t-r.st[d].r:0;
+const nq=r=>DS().reduce((s,d)=>s+tot(r,d),0);
+const rt=(L,d)=>{const t=L.reduce((s,r)=>s+tot(r,d),0),w=L.reduce((s,r)=>s+wr(r,d),0);return t?Math.round(w/t*100):0};
+const rank=s=>s>=8?['Tốt','t1']:s>=6.5?['Khá','t2']:s>=5?['Đạt','t3']:['Chưa đạt','t4'];
+function weakest(r){let b=0,m=0;DS().forEach(d=>{const t=tot(r,d),p=t?wr(r,d)/t:0;if(wr(r,d)&&p>m){m=p;b=d}});return b?DN()[b]+' · '+Math.round(m*100)+'% sai':'Chưa có lỗi sai'}
+
+function csv(){
+  const h=['Họ tên','Lớp','Nhân vật','Số lượt nộp','Ải vượt qua (/4)','Đúng (/40 câu)','Tổng sao (/12)','Điểm quy đổi (/10)','Xếp loại','Số câu đã thống kê','Dạng yếu nhất','Cập nhật cuối'];
+  const rows=DATA.map(r=>[r.name,r.cls,r.role,r.attempts,r.stages,r.c40==null?'':r.c40,r.stars,r.score,rank(r.score)[0],nq(r),weakest(r),r.lastTime]);
+  const s=[h,...rows].map(r=>r.map(x=>'"'+String(x==null?'':x).replace(/"/g,'""')+'"').join(',')).join('\n'),a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob(['\ufeff'+s],{type:'text/csv;charset=utf-8'}));a.download='bang_diem_vuong_quoc_so_thuc.csv';a.click();
+}
+
+function render(){
+  const A=DATA,SZ=ld('gv_sz',{});
+  ND=5;
+  CLS=[...new Set(A.map(r=>r.cls))].sort();
+  const cl=CF?CLS.filter(c=>c==CF):CLS,fl=A.filter(r=>!CF||r.cls==CF),col=c=>CC[CLS.indexOf(c)%CC.length],D=DS(),DNn=DN(),TIPn=TIP();
+  const sz=cl.reduce((s,c)=>s+(+SZ[c]||0),0),pl=fl.length,fin=fl.filter(r=>r.all),qs=fl.reduce((s,r)=>s+nq(r),0);
+  const avgAll=pl?fl.reduce((s,r)=>s+r.score,0)/pl:0;
+  const ord=D.slice().sort((a,b)=>rt(fl,b)-rt(fl,a));
+  const best=fl.slice().sort((a,b)=>b.score-a.score||b.stars-a.stars)[0];
+
+  let body='';
+  if(!A.length){
+    body=`<div class="warn"><b>${N0===0?'Đã kết nối thành công tới Google Sheet của trò chơi Vương Quốc Số Thực nhưng chưa có dữ liệu học sinh nào.':'Chưa có dữ liệu để hiển thị.'}</b><ul><li>Đường dẫn Web App hiện tại đã được đồng bộ sẵn với file <code>index_3.html</code> (<code>...AKfycbzMXW6...</code>).</li><li>Học sinh sẽ tự động gửi kết quả về đây ngay sau khi <b>hoàn thành một ải</b> hoặc <b>giải lại bài trong Kho ôn</b>.</li><li>Thầy/cô có thể bấm <b>“🧪 Gửi bản ghi thử”</b> bên dưới để kiểm tra đường truyền ngay lập tức.</li></ul><div class="row"><button class="btn" onclick="sendTest()">🧪 Gửi bản ghi thử</button><button class="btn o" onclick="openTest()">🔗 Mở thử kết nối</button></div></div>`;
+  }else{
+    const cards=`<div class="tc">
+      <div class="sc"><span class="sn">${pl}${sz?'<small>/'+sz+'</small>':''}</span> em<div class="mut">đã tham gia${sz?` (${Math.round(pl/sz*100)}% ${cl.length} lớp)`:' · nhập sĩ số bên dưới'}</div></div>
+      <div class="sc"><span class="sn">${fin.length}</span> em<div class="mut">đã vượt qua cả 4/4 ải</div></div>
+      <div class="sc"><span class="sn">${fm(avgAll)}<small>/10</small></span><div class="mut">điểm trung bình (${RAW_COUNT} lượt nộp)</div></div>
+      <div class="sc"><span class="sn">${best?fm(best.score):'–'}<small>/10</small></span><div class="mut">điểm cao nhất${best?' · '+esc(best.name):''}</div></div>
+      <div class="sc"><span class="sn">${qs.toLocaleString('vi-VN')}</span><div class="mut">lượt câu hỏi đã thống kê</div></div>
+    </div>`;
+
+    const bands=[['Tốt (≥ 8)','t1',r=>r.score>=8],['Khá (6,5 – <8)','t2',r=>r.score>=6.5&&r.score<8],['Đạt (5 – <6,5)','t3',r=>r.score>=5&&r.score<6.5],['Chưa đạt (<5)','t4',r=>r.score<5]];
+    const dist=`<div class="row" style="margin:6px 0">${bands.map(([n,c,f])=>`<span class="tag ${c}">${n}: ${fl.filter(f).length} em</span>`).join('')}<span class="mut">(tính trên tổng số học sinh đã tham gia)</span></div>`;
+
+    const cc=`<div class="tc">${cl.map(c=>{
+      const s=A.filter(r=>r.cls==c),f=s.filter(r=>r.all),a=s.length?s.reduce((t,r)=>t+r.score,0)/s.length:0,z=+SZ[c]||0,q=s.reduce((t,r)=>t+nq(r),0),i=CLS.indexOf(c);
+      return `<div class="sc w" style="border-top-color:${col(c)}"><span class="sn" style="font-size:1.4rem;color:var(--ink)">${esc(c)}</span> <b>${s.length}${z?'/'+z:''} em</b> đã chơi · ${q} câu<div class="bar"><i style="width:${z?Math.min(100,s.length/z*100):100}%;background:${col(c)}"></i></div><div>Điểm TB: <b class="pt">${s.length?fm(a):'–'}</b>/10 <span class="mut">(${f.length} em xong 4 ải)</span></div><span class="mut">sĩ số <input type="number" min="0" style="width:4.5rem" value="${z||''}" onchange="setSz(${i},this.value)"></span></div>`;
+    }).join('')}</div>`;
+
+    const rows=fl.filter(r=>!NQ||r.name.toLowerCase().includes(NQ.toLowerCase())).sort((a,b)=>b.score-a.score||b.stars-a.stars);
+    const tbl=`<div class="card wrap">
+      <div class="row sp" style="margin-bottom:8px"><b>Bảng điểm & tiến độ từng học sinh</b><input id="nq" placeholder="Tìm theo tên học sinh…" value="${esc(NQ)}" oninput="setNq(this.value)"></div>
+      <table>
+        <tr><th>#</th><th>HỌ TÊN</th><th>LỚP</th><th>NHÂN VẬT</th><th>ẢI QUA</th><th>ĐÚNG /40</th><th>SAO</th><th>ĐIỂM /10</th><th>XẾP LOẠI</th></tr>
+        ${rows.map((r,i)=>{
+          const k=rank(r.score);
+          return `<tr>
+            <td>${i+1}</td>
+            <td><b>${esc(r.name)}</b>${r.all?' 🏆':''}<div class="mut">${r.attempts} lượt nộp${r.lastTime?' · '+esc(r.lastTime):''}</div></td>
+            <td>${esc(r.cls)}</td>
+            <td>${r.role?`<span class="sub-badge">${esc(r.role)}</span>`:'—'}</td>
+            <td>${r.stages}/4</td>
+            <td>${r.c40==null?'–':r.c40}</td>
+            <td><b>${r.stars} ⭐</b></td>
+            <td class="pt">${fm(r.score)}${r.all?'':' <span class="mut">(tích lũy)</span>'}</td>
+            <td><span class="tag ${k[1]}">${k[0]}</span></td>
+          </tr>`;
+        }).join('')||'<tr><td colspan="9">Không tìm thấy học sinh phù hợp.</td></tr>'}
+      </table>
+    </div>`;
+
+    const chart=`<div class="card"><div class="row sp"><b>5 dạng kiến thức Chương II: Số thực (tính theo % câu làm sai)</b><span>${cl.map(c=>`<span class="mut"><i class="dot" style="background:${col(c)}"></i>${esc(c)}</span>`).join('')}</span></div>${ord.map(d=>`<div class="row" style="align-items:flex-start;flex-wrap:nowrap;margin:8px 0"><div style="flex:0 0 38%;text-align:right;font-size:.85rem">${DNn[d]}</div><div style="flex:1">${cl.map(c=>{const p=rt(A.filter(r=>r.cls==c),d);return`<div class="gb"><span style="width:${Math.max(p,1)}%;background:${col(c)}"></span><b>${p}%</b></div>`}).join('')}</div></div>`).join('')}</div>`;
+
+    const sup=`<div class="card wrap"><table><tr><th>DẠNG KIẾN THỨC</th><th>HỌC SINH CẦN HỖ TRỢ (SAI ≥ 40%)</th></tr>${ord.map(d=>{const n=fl.filter(r=>tot(r,d)>=2&&wr(r,d)>=1&&wr(r,d)/tot(r,d)>=.4);return`<tr><td><b>${DNn[d]}</b><div class="mut">${rt(fl,d)}% câu sai toàn nhóm · ${TIPn[d]}</div></td><td>${n.length?n.map(r=>`<span class="chip">${esc(r.name)} (${esc(r.cls)})</span>`).join(''):'—'}</td></tr>`}).join('')}</table></div>`;
+
+    const weak=`<div class="card wrap"><table><tr><th>HỌC SINH</th><th>ĐIỂM /10</th><th>SAO</th><th>DẠNG YẾU NHẤT CẦN ÔN</th></tr>${rows.map(r=>`<tr><td><b>${esc(r.name)}</b> (${esc(r.cls)})</td><td><b>${fm(r.score)}</b>/10</td><td>${r.stars} ⭐</td><td>${weakest(r)}</td></tr>`).join('')}</table></div>`;
+
+    body=`${cards}${dist}${cc}<h2>Bảng điểm và xếp hạng</h2>${tbl}<h2>Tỉ lệ làm sai theo 5 dạng kiến thức Chương II</h2>${chart}<h2>Dạng cả lớp sai nhiều nhất & Học sinh cần hỗ trợ</h2>${sup}<h2>Dạng yếu nhất từng học sinh</h2>${weak}`;
   }
 
-  async function syncFromAppsScript(showAlertOnFail = false) {
-    const endpoint = (urlInput.value || '').trim() || DEFAULT_SCRIPT_URL;
-    if (!endpoint) return;
+  $('#app').innerHTML=`<div class="row sp"><h1>👩‍🏫 Trang giáo viên · Vương Quốc Số Thực (Toán 7)</h1><div class="row">Lớp: <select onchange="CF=this.value;render()"><option value="">Tất cả</option>${CLS.map(c=>`<option ${c==CF?'selected':''}>${esc(c)}</option>`).join('')}</select><button class="btn" onclick="load()">⬇ Tải kết quả</button><button class="btn o" onclick="csv()">Xuất CSV (Excel)</button></div></div>
+  <div class="mut">Giáo viên: <b>Trần Thị Thu Chẳng</b> – Trường THCS Nam Đàn · ${ST?`<span class="${ST[0]=='⚠'?'err':''}">${esc(ST)}</span>`:TT?'Cập nhật lúc '+TT+' · '+A.length+' học sinh ('+RAW_COUNT+' lượt nộp)':''} · <label><input type="checkbox" ${AUTO?'checked':''} onchange="setAuto(this.checked)"> tự làm mới mỗi 60 giây</label></div>
+  ${body}
+  <details ${url()?'':'open'}><summary><b>Cài đặt kết nối Google Apps Script</b></summary><div class="card"><p class="mut">Đường dẫn Web App mặc định đã được liên kết sẵn với trò chơi <b>Vương Quốc Số Thực</b>. Nếu đổi file Apps Script mới, dán URL vào ô dưới rồi bấm <b>Lưu và tải</b>.</p><div class="row"><input id="gu" style="flex:1;min-width:240px" placeholder="https://script.google.com/macros/s/.../exec" value="${esc(url())}"><input id="gp" type="password" placeholder="Mật khẩu (nếu có)" value="${esc(ld('gv_pw',''))}"><button class="btn" onclick="saveCfg()">Lưu và tải</button></div><div class="row" style="margin-top:8px"><button class="btn o" onclick="sendTest()">🧪 Gửi bản ghi thử</button><button class="btn o" onclick="openTest()">🔗 Mở thử kết nối</button></div></div></details>`;
+}
 
-    setSyncStatus('Đang đồng bộ dữ liệu từ Google Apps Script...', 'ing');
-    try {
-      const sep = endpoint.includes('?') ? '&' : '?';
-      const res = await fetch(`${endpoint}${sep}t=${Date.now()}`, {
-        method: 'GET',
-        cache: 'no-store'
-      });
-      if (!res.ok) {
-        throw new Error(`HTTP ${res.status}`);
-      }
-      const text = await res.text();
-      let parsed;
-      try {
-        parsed = JSON.parse(text);
-      } catch (e) {
-        throw new Error('Phản hồi từ Apps Script không phải JSON (kiểm tra quyền truy cập Web App hoặc hàm doGet).');
-      }
-
-      if (parsed && parsed.error) {
-        throw new Error(parsed.error);
-      }
-
-      const rawRows = extractRowsFromPayload(parsed);
-      const normalized = rawRows.map((r, i) => normalizeRow(r, i)).filter(Boolean);
-
-      records = normalized;
-      save();
-      updateClassFilter();
-      render();
-      setSyncStatus(`Đã đồng bộ ${records.length} bản ghi lúc ${new Date().toLocaleTimeString('vi-VN')}`, 'ok');
-    } catch (err) {
-      const msg = err && err.message ? err.message : 'Lỗi kết nối';
-      setSyncStatus(`Chưa đồng bộ được (${msg}) — đang hiển thị dữ liệu lưu cục bộ`, 'err');
-      if (showAlertOnFail) {
-        alert('Không thể tải dữ liệu tự động từ link Apps Script:
-' + msg + '
-
-Hãy đảm bảo Apps Script có hàm doGet(e) trả về JSON và quyền truy cập Web app để là "Anyone".');
-      }
-    }
-  }
-
-  function setupAutoRefresh() {
-    if (refreshTimer) {
-      clearInterval(refreshTimer);
-      refreshTimer = null;
-    }
-    const intervalMs = parseInt(document.getElementById('autoRefreshSelect').value, 10);
-    if (intervalMs > 0) {
-      refreshTimer = setInterval(() => {
-        syncFromAppsScript(false);
-      }, intervalMs);
-    }
-  }
-
-  function classify(score) {
-    if (score >= 8) return { label: 'Giỏi', cls: 'b-gioi' };
-    if (score >= 6.5) return { label: 'Khá', cls: 'b-kha' };
-    if (score >= 5) return { label: 'Trung bình', cls: 'b-tb' };
-    return { label: 'Chưa đạt', cls: 'b-yeu' };
-  }
-
-  function addRecord() {
-    const name = document.getElementById('inName').value.trim();
-    const cls = document.getElementById('inClass').value.trim() || 'Chưa rõ';
-    const correct = parseInt(document.getElementById('inCorrect').value, 10);
-    const total = parseInt(document.getElementById('inTotal').value, 10) || 10;
-    let score = parseFloat(document.getElementById('inScore').value);
-    const duration = document.getElementById('inTime').value.trim() || '--:--';
-
-    if (!name) {
-      alert('Vui lòng nhập họ và tên học sinh!');
-      return;
-    }
-    if (isNaN(score)) {
-      if (!isNaN(correct) && total > 0) {
-        score = Math.round((correct / total) * 100) / 10;
-      } else {
-        alert('Vui lòng nhập điểm hoặc số câu đúng!');
-        return;
-      }
-    }
-
-    records.unshift({
-      id: Date.now() + Math.random(),
-      name,
-      className: cls,
-      correct: isNaN(correct) ? '-' : correct,
-      total: isNaN(correct) ? '-' : total,
-      score: Math.min(10, Math.max(0, score)),
-      duration,
-      submittedAt: new Date().toLocaleString('vi-VN')
-    });
-
-    save();
-    document.getElementById('inName').value = '';
-    document.getElementById('inCorrect').value = '';
-    document.getElementById('inScore').value = '';
-    document.getElementById('inTime').value = '';
-    updateClassFilter();
-    render();
-  }
-
-  function deleteRecord(id) {
-    records = records.filter(r => r.id !== id);
-    save();
-    updateClassFilter();
-    render();
-  }
-
-  function clearAll() {
-    if (records.length === 0) return;
-    if (confirm('Xóa dữ liệu đang hiển thị trên bộ nhớ cục bộ của trình duyệt?')) {
-      records = [];
-      save();
-      updateClassFilter();
-      render();
-    }
-  }
-
-  function updateClassFilter() {
-    const select = document.getElementById('classFilter');
-    const current = select.value;
-    const classes = [...new Set(records.map(r => r.className))].sort();
-    select.innerHTML = '<option value="ALL">Tất cả các lớp</option>' +
-      classes.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
-    if (classes.includes(current)) select.value = current;
-  }
-
-  function render() {
-    const keyword = document.getElementById('searchInput').value.trim().toLowerCase();
-    const clsFilter = document.getElementById('classFilter').value;
-    const sortBy = document.getElementById('sortSelect').value;
-
-    let filtered = records.filter(r => {
-      const matchName = r.name.toLowerCase().includes(keyword);
-      const matchClass = clsFilter === 'ALL' || r.className === clsFilter;
-      return matchName && matchClass;
-    });
-
-    if (sortBy === 'score_desc') filtered.sort((a, b) => b.score - a.score);
-    else if (sortBy === 'score_asc') filtered.sort((a, b) => a.score - b.score);
-    else if (sortBy === 'name_asc') filtered.sort((a, b) => a.name.localeCompare(b.name, 'vi'));
-
-    const count = filtered.length;
-    const classesCount = new Set(filtered.map(r => r.className)).size;
-    document.getElementById('statTotal').textContent = count;
-    document.getElementById('statClasses').textContent = `${classesCount} lớp tham gia`;
-
-    let g = 0, k = 0, tb = 0, y = 0;
-
-    if (count === 0) {
-      document.getElementById('statAvg').textContent = '0.0';
-      document.getElementById('statMinMax').textContent = '0 / 0';
-      document.getElementById('statTopStudent').textContent = 'Chưa có dữ liệu';
-      document.getElementById('statPassRate').textContent = '0%';
-      document.getElementById('statPassCount').textContent = '0/0 học sinh';
-    } else {
-      const sum = filtered.reduce((acc, r) => acc + r.score, 0);
-      const avg = (sum / count).toFixed(2);
-      const sortedByScore = [...filtered].sort((a, b) => b.score - a.score);
-      const maxItem = sortedByScore[0];
-      const minItem = sortedByScore[sortedByScore.length - 1];
-      const passCount = filtered.filter(r => r.score >= 5).length;
-
-      document.getElementById('statAvg').textContent = avg;
-      document.getElementById('statMinMax').textContent = `${maxItem.score} / ${minItem.score}`;
-      document.getElementById('statTopStudent').textContent = `Cao nhất: ${maxItem.name} (${maxItem.className})`;
-      document.getElementById('statPassRate').textContent = `${Math.round((passCount / count) * 100)}%`;
-      document.getElementById('statPassCount').textContent = `${passCount}/${count} học sinh`;
-
-      filtered.forEach(r => {
-        if (r.score >= 8) g++;
-        else if (r.score >= 6.5) k++;
-        else if (r.score >= 5) tb++;
-        else y++;
-      });
-    }
-
-    const maxBar = Math.max(g, k, tb, y, 1);
-    const setBar = (id, val) => {
-      const el = document.getElementById(id);
-      el.textContent = val;
-      el.style.height = val === 0 ? '24px' : `${Math.max(28, Math.round((val / maxBar) * 125))}px`;
-    };
-    setBar('barGioi', g);
-    setBar('barKha', k);
-    setBar('barTB', tb);
-    setBar('barYeu', y);
-
-    const tbody = document.getElementById('tableBody');
-    if (count === 0) {
-      tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; color:#64748b; padding:24px;">Chưa có dữ liệu học sinh. Hệ thống đang chờ dữ liệu từ Google Apps Script hoặc bạn có thể thêm mới / nạp dữ liệu mẫu.</td></tr>';
-      return;
-    }
-
-    tbody.innerHTML = filtered.map((r, idx) => {
-      const rank = classify(r.score);
-      const ratio = (r.correct !== '-' && r.total !== '-') ? `${r.correct}/${r.total}` : '-';
-      return `
-        <tr>
-          <td>${idx + 1}</td>
-          <td><strong>${escapeHtml(r.name)}</strong></td>
-          <td>${escapeHtml(r.className)}</td>
-          <td>${ratio}</td>
-          <td><strong>${r.score.toFixed(1)}</strong></td>
-          <td><span class="badge ${rank.cls}">${rank.label}</span></td>
-          <td>${escapeHtml(r.duration)}</td>
-          <td>${escapeHtml(r.submittedAt)}</td>
-          <td><button class="btn-danger" style="padding:4px 8px; font-size:0.8rem;" onclick="deleteRecord('${escapeHtml(String(r.id))}')">Xóa</button></td>
-        </tr>
-      `;
-    }).join('');
-  }
-
-  function escapeHtml(str) {
-    return String(str).replace(/[&<>"']/g, m => ({
-      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-    }[m]));
-  }
-
-  function exportCSV() {
-    if (records.length === 0) {
-      alert('Chưa có dữ liệu để xuất!');
-      return;
-    }
-    const headers = ['STT', 'Họ và tên', 'Lớp', 'Số câu đúng', 'Tổng số câu', 'Điểm', 'Xếp loại', 'Thời gian làm', 'Ngày nộp'];
-    const rows = records.map((r, i) => [
-      i + 1,
-      `"${r.name.replace(/"/g, '""')}"`,
-      `"${r.className}"`,
-      r.correct,
-      r.total,
-      r.score,
-      `"${classify(r.score).label}"`,
-      `"${r.duration}"`,
-      `"${r.submittedAt}"`
-    ]);
-    const csv = '﻿' + [headers.join(','), ...rows.map(e => e.join(','))].join('
-');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `Thong_ke_ket_qua_${new Date().toISOString().slice(0,10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-  }
-
-  function openImportModal() { document.getElementById('importModal').style.display = 'flex'; }
-  function closeImportModal() { document.getElementById('importModal').style.display = 'none'; }
-
-  function processImport() {
-    const raw = document.getElementById('importText').value.trim();
-    if (!raw) return;
-    let added = 0;
-
-    try {
-      if (raw.startsWith('[') || raw.startsWith('{')) {
-        const parsed = JSON.parse(raw);
-        const arr = Array.isArray(parsed) ? parsed : [parsed];
-        arr.forEach((item, idx) => {
-          const norm = normalizeRow(item, idx);
-          if (norm) {
-            records.unshift({ ...norm, id: Date.now() + Math.random() });
-            added++;
-          }
-        });
-      } else {
-        const lines = raw.split(/
-?
-/).filter(l => l.trim());
-        lines.forEach(line => {
-          const parts = line.split(',').map(p => p.trim().replace(/^"|"$/g, ''));
-          if (parts.length >= 2 && !isNaN(parseFloat(parts[parts.length >= 5 ? 4 : 1]))) {
-            const name = parts[0];
-            const className = parts[1] || '7A';
-            const correct = parts[2] ? parseInt(parts[2], 10) : '-';
-            const total = parts[3] ? parseInt(parts[3], 10) : '-';
-            const score = parseFloat(parts[4] ?? parts[2]);
-            const duration = parts[5] || '--:--';
-            if (!isNaN(score)) {
-              records.unshift({
-                id: Date.now() + Math.random(),
-                name, className, correct, total, score, duration,
-                submittedAt: new Date().toLocaleString('vi-VN')
-              });
-              added++;
-            }
-          }
-        });
-      }
-    } catch (e) {
-      alert('Định dạng dữ liệu chưa hợp lệ. Vui lòng kiểm tra lại CSV hoặc JSON.');
-      return;
-    }
-
-    if (added > 0) {
-      save();
-      updateClassFilter();
-      render();
-      document.getElementById('importText').value = '';
-      closeImportModal();
-      alert(`Đã nhập thành công ${added} kết quả!`);
-    } else {
-      alert('Không đọc được dòng kết quả hợp lệ nào.');
-    }
-  }
-
-  function loadSampleData() {
-    const samples = [
-      { name: 'Nguyễn Minh Khang', className: '7A', correct: 10, total: 10, score: 10.0, duration: '03:12' },
-      { name: 'Trần Bảo Ngọc', className: '7A', correct: 9, total: 10, score: 9.0, duration: '03:45' },
-      { name: 'Lê Hoàng Nam', className: '7A', correct: 7, total: 10, score: 7.0, duration: '04:20' },
-      { name: 'Phạm Thùy Linh', className: '7B', correct: 8, total: 10, score: 8.0, duration: '03:58' },
-      { name: 'Đặng Gia Huy', className: '7B', correct: 6, total: 10, score: 6.0, duration: '04:50' },
-      { name: 'Võ Khánh Vy', className: '7B', correct: 4, total: 10, score: 4.0, duration: '05:00' }
-    ];
-    samples.forEach(s => {
-      records.unshift({
-        id: Date.now() + Math.random(),
-        ...s,
-        submittedAt: new Date().toLocaleString('vi-VN')
-      });
-    });
-    save();
-    updateClassFilter();
-    render();
-  }
-
-  updateClassFilter();
-  render();
-  syncFromAppsScript(false);
-  setupAutoRefresh();
-</script>
-</body>
-</html>
+render();
+if(url())load();
+setAuto(AUTO);
+</script></body></html>
