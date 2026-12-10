@@ -1310,7 +1310,7 @@ button, input, select, textarea { font-family: inherit; }
 
 <api-shim></api-shim>
 <script>
-const DEFAULT_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbypp0rFmAZW7hHZPvf654rVsI0dHPigREtlzI5tqzw7JW_UIAUooTFVsxoPSv_JXYYR/exec";
+const DEFAULT_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzMXW6_DUzlx1TL8aQeij6ExsipPm3QRm4EnLkHSAJmAfhA738jvx1Jwe0bnGaro7oV/exec";
 
 const AVATARS = [`🦊`,`🐻`,`🐶`,`🐱`,`🐰`,`🐼`,`🦁`,`🐯`,`🐸`,`🦉`,`🦄`,`🐲`];
 const ROLES = [
@@ -2529,8 +2529,60 @@ async function autoSyncToTeacher(isAll4Completed = false) {
   if (!p) return;
   const totalStars = Object.values(p.stars || {}).reduce((a,b)=>a+b, 0);
   const completedStages = [1, 2, 3, 4].filter(id => (p.stars[id] || 0) >= 1).length;
+
+  const roleObj = ROLES.find(r => r.id === p.role) || ROLES[0];
+  const stageObj = STAGES.find(s => s.id === quiz.stageId);
+  const aiDaChoi = quiz.mode === `bag`
+    ? `Kho ôn tập`
+    : (stageObj ? stageObj.name : `Ải ${quiz.stageId}`);
+  const doKho = quiz.diff === `easy` ? `Dễ` : `Thường`;
+
+  const stageCorrect = Array.isArray(quiz.results)
+    ? quiz.results.filter(r => r === true).length
+    : 0;
+  const stageTotal = Array.isArray(quiz.list) && quiz.list.length
+    ? quiz.list.length
+    : 10;
+
+  // Thống kê chi tiết các dạng bài làm sai trong lượt chơi vừa hoàn thành
+  const topicShortNames = [
+    `Số thập phân & làm tròn`,
+    `Căn bậc hai & số vô tỉ`,
+    `Tập ℝ & so sánh`,
+    `Giá trị tuyệt đối`,
+    `Bài tập tổng hợp`
+  ];
+  const wrongSet = new Set();
+  const topicStatsMap = {};
+  if (Array.isArray(quiz.list) && Array.isArray(quiz.results)) {
+    quiz.list.forEach((qItem, idx) => {
+      const tName = topicShortNames[qItem.tp] || `Bài tập tổng hợp`;
+      if (!topicStatsMap[tName]) topicStatsMap[tName] = { dangBai: tName, daLam: 0, lamSai: 0 };
+      if (quiz.results[idx] !== null) {
+        topicStatsMap[tName].daLam += 1;
+        if (quiz.results[idx] === false) {
+          topicStatsMap[tName].lamSai += 1;
+          wrongSet.add(tName);
+        }
+      }
+    });
+  }
+  const cacDangBaiLamSai = wrongSet.size > 0 ? Array.from(wrongSet).join(`, `) : `Không có`;
+  const chiTietDangBai = Object.values(topicStatsMap);
+
   const payload = {
     action: `submit`,
+    // 10 trường khớp chính xác với 10 cột của sheet NhatKyBaiLam
+    hoTen: p.name,
+    lop: p.className,
+    lopNhanVat: `${p.avatar} ${roleObj.name.replace(/^[^\s]+\s/, '')}`,
+    aiDaChoi: aiDaChoi,
+    doKho: doKho,
+    soCauDung: stageCorrect,
+    tongSoCau: stageTotal,
+    cacDangBaiLamSai: cacDangBaiLamSai,
+    chiTietDangBai: chiTietDangBai,
+    // Giữ thêm các trường mở rộng để đồng bộ Dashboard giáo viên
     name: p.name,
     className: p.className,
     level: p.level,
@@ -2542,6 +2594,7 @@ async function autoSyncToTeacher(isAll4Completed = false) {
     totalByTopic: p.topicTotal,
     timestamp: new Date().toISOString()
   };
+
   p.lastSync = new Date().toLocaleTimeString(`vi-VN`);
   if (!Array.isArray(appState.teacherRecords)) appState.teacherRecords = [];
   const rec = {
@@ -2558,6 +2611,7 @@ async function autoSyncToTeacher(isAll4Completed = false) {
   if (exIdx >= 0) appState.teacherRecords[exIdx] = rec;
   else appState.teacherRecords.unshift(rec);
   saveState();
+
   try {
     const url = getScriptUrl();
     if (url) {
@@ -2609,12 +2663,47 @@ async function fetchTeacherResults() {
   if (note) note.textContent = `⏳ Đang tải dữ liệu mới nhất từ Google Sheets...`;
   try {
     const url = getScriptUrl();
-    const res = await window.fetch(url);
+    const sep = url.includes('?') ? '&' : '?';
+    const res = await window.fetch(`${url}${sep}t=${Date.now()}`);
     if (res.ok) {
-      const data = await res.json();
-      if (Array.isArray(data) && data.length) {
-        remoteRecords = data;
-        if (note) note.textContent = `✅ Đã tải ${data.length} bản ghi trực tiếp từ Google Sheets!`;
+      const rawData = await res.json();
+      const arr = Array.isArray(rawData) ? rawData : (rawData.data || rawData.records || []);
+      if (Array.isArray(arr) && arr.length) {
+        const grouped = {};
+        arr.forEach(item => {
+          const name = String(item['Họ và tên'] || item.hoTen || item.name || '').trim();
+          const className = String(item['Lớp'] || item.lop || item.className || '7A').trim();
+          if (!name) return;
+          const key = `${name}__${className}`;
+          const correct = Number(item['Số câu đúng'] ?? item.soCauDung ?? item.correct ?? 0) || 0;
+          const earnedStars = correct >= 9 ? 3 : correct >= 8 ? 2 : correct >= 6 ? 1 : 0;
+          const wrongStr = String(item['Các dạng bài làm sai'] || item.cacDangBaiLamSai || '');
+
+          if (!grouped[key]) {
+            grouped[key] = {
+              name,
+              className,
+              level: 1,
+              stars: 0,
+              correct: 0,
+              wrongByTopic: [0, 0, 0, 0, 0]
+            };
+          }
+          grouped[key].stars = Math.min(12, grouped[key].stars + earnedStars);
+          grouped[key].correct += correct;
+          grouped[key].level = 1 + Math.floor(grouped[key].correct / 7);
+
+          if (wrongStr && wrongStr !== 'Không có') {
+            if (wrongStr.includes('Số thập phân')) grouped[key].wrongByTopic[0] += 1;
+            if (wrongStr.includes('Căn bậc hai')) grouped[key].wrongByTopic[1] += 1;
+            if (wrongStr.includes('Tập ℝ')) grouped[key].wrongByTopic[2] += 1;
+            if (wrongStr.includes('Giá trị tuyệt đối')) grouped[key].wrongByTopic[3] += 1;
+            if (wrongStr.includes('Bài tập tổng hợp')) grouped[key].wrongByTopic[4] += 1;
+          }
+        });
+
+        remoteRecords = Object.values(grouped);
+        if (note) note.textContent = `✅ Đã tải ${arr.length} lượt làm bài (${remoteRecords.length} học sinh) trực tiếp từ Google Sheets!`;
       } else if (note) {
         note.textContent = `ℹ️ Sheet hiện chưa có dữ liệu mới, đang hiển thị dữ liệu học sinh đã lưu cục bộ.`;
       }
