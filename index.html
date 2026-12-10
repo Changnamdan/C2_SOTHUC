@@ -2107,7 +2107,11 @@ function switchTab(tabName, btn) {
 
 function openStageModal(id) {
   const p = appState.player;
-  if (!p || id > p.unlockedStage) return;
+  if (!p || !isValidStudentName(p.name)) {
+    openCharModal(true);
+    return;
+  }
+  if (id > p.unlockedStage) return;
   if (p.hearts <= 0) {
     switchTab(`bag`, document.getElementById(`nav-bag`));
     return;
