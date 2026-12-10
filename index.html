@@ -157,6 +157,18 @@
       font-weight: 600;
       color: #1e3a8a;
     }
+    .option-btn.correct {
+      border-color: #059669;
+      background: #d1fae5;
+      color: #065f46;
+      font-weight: 700;
+    }
+    .option-btn.wrong {
+      border-color: #dc2626;
+      background: #fee2e2;
+      color: #991b1b;
+      font-weight: 600;
+    }
 
     .result-banner {
       padding: 14px 16px;
@@ -288,10 +300,10 @@
         <div class="teacher-info">Giáo viên: <strong>Trần Thị Thu Chẳng</strong> – Trường THCS Nam Đàn</div>
       </div>
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
-        <button class="btn btn-outline" style="background:rgba(255,255,255,0.14); color:#fff; border-color:rgba(255,255,255,0.35);" onclick="showStudentView()">
+        <button type="button" class="btn btn-outline" style="background:rgba(255,255,255,0.14); color:#fff; border-color:rgba(255,255,255,0.35);" id="navStudentBtn">
           🎮 Trang Học Sinh
         </button>
-        <button class="btn btn-light" id="btnTeacherMode" onclick="openTeacherDashboard()">
+        <button type="button" class="btn btn-light" id="btnTeacherMode">
           📊 Dành cho giáo viên
         </button>
       </div>
@@ -303,10 +315,10 @@
         <div>
           <h2 style="font-size:1.15rem;">🎮 Phiếu Ôn Tập Trắc Nghiệm Dành Cho Học Sinh</h2>
           <p style="color:var(--muted); font-size:0.9rem;">
-            Nhập họ tên, lớp, chọn đáp án từng câu rồi bấm <strong>Nộp bài</strong>.
+            Nhập họ tên, lớp, bấm chọn đáp án từng câu rồi bấm <strong>Nộp bài &amp; gửi kết quả</strong>.
           </p>
         </div>
-        <button class="btn btn-outline" onclick="resetQuiz()">🔄 Làm lại từ đầu</button>
+        <button type="button" class="btn btn-outline" id="btnResetQuiz">🔄 Làm lại từ đầu</button>
       </div>
 
       <div class="student-setup">
@@ -331,8 +343,8 @@
       <div id="quizContainer"></div>
 
       <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:8px;">
-        <button class="btn btn-primary" onclick="submitStudentQuiz()">✅ Nộp bài &amp; gửi kết quả</button>
-        <button class="btn btn-accent" onclick="openTeacherDashboard()">📊 Xem bảng điểm giáo viên</button>
+        <button type="button" class="btn btn-primary" id="btnSubmitQuiz">✅ Nộp bài &amp; gửi kết quả</button>
+        <button type="button" class="btn btn-accent" id="btnViewBoard">📊 Xem bảng điểm giáo viên</button>
       </div>
 
       <div id="studentMessage" class="hidden"></div>
@@ -345,8 +357,8 @@
           <h2 style="font-size:1.15rem;">📊 Danh sách kết quả học sinh</h2>
         </div>
         <div class="toolbar-right">
-          <input type="text" id="searchInput" placeholder="Tìm theo tên học sinh hoặc lớp..." oninput="renderTeacherDashboard()" />
-          <button class="btn btn-primary" onclick="fetchTeacherResults(false)">🔄 Tải lại kết quả</button>
+          <input type="text" id="searchInput" placeholder="Tìm theo tên học sinh hoặc lớp..." />
+          <button type="button" class="btn btn-primary" id="btnReloadResults">🔄 Tải lại kết quả</button>
         </div>
       </div>
 
@@ -391,7 +403,7 @@
         <div style="font-weight:600; font-size:0.9rem;">🔗 Liên kết Google Apps Script Web App URL (dùng cho cả gửi bài và tự động tải kết quả)</div>
         <div class="config-row">
           <input type="url" id="gasUrlInput" placeholder="Dán URL Web App (https://script.google.com/macros/s/.../exec)" />
-          <button class="btn btn-primary" onclick="saveGasUrlAndReload()">Lưu &amp; Tự động tải</button>
+          <button type="button" class="btn btn-primary" id="btnSaveGasUrl">Lưu &amp; Tự động tải</button>
         </div>
 
         <details>
@@ -433,73 +445,117 @@
         id: 1,
         q: "Câu 1: Số hữu tỉ nào sau đây nhỏ hơn 0?",
         options: ["3/4", "-2/5", "0", "5/2"],
-        answer: "-2/5"
+        answerIndex: 1
       },
       {
         id: 2,
         q: "Câu 2: Kết quả của phép tính (-1/2) + (3/4) là:",
         options: ["1/4", "-1/4", "2/6", "5/4"],
-        answer: "1/4"
+        answerIndex: 0
       },
       {
         id: 3,
         q: "Câu 3: Giá trị tuyệt đối của -3,5 bằng bao nhiêu?",
         options: ["-3,5", "0", "3,5", "7"],
-        answer: "3,5"
+        answerIndex: 2
       },
       {
         id: 4,
         q: "Câu 4: Tổng ba góc trong một tam giác bằng bao nhiêu độ?",
         options: ["90°", "120°", "180°", "360°"],
-        answer: "180°"
+        answerIndex: 2
       },
       {
         id: 5,
         q: "Câu 5: Kết quả của phép tính (2^3) * (2^2) là:",
         options: ["2^5", "2^6", "4^6", "2^1"],
-        answer: "2^5"
+        answerIndex: 0
       }
     ];
 
     let selectedAnswers = {};
+    let isSubmitted = false;
     let studentResults = loadLocalRows();
 
-    document.addEventListener("DOMContentLoaded", () => {
+    function initApp() {
       const savedUrl = localStorage.getItem(STORAGE_KEY_URL) || "";
       const urlInput = document.getElementById("gasUrlInput");
       if (urlInput && savedUrl) urlInput.value = savedUrl;
+
+      document.getElementById("navStudentBtn").addEventListener("click", showStudentView);
+      document.getElementById("btnTeacherMode").addEventListener("click", openTeacherDashboard);
+      document.getElementById("btnViewBoard").addEventListener("click", openTeacherDashboard);
+      document.getElementById("btnResetQuiz").addEventListener("click", resetQuiz);
+      document.getElementById("btnSubmitQuiz").addEventListener("click", submitStudentQuiz);
+      document.getElementById("btnReloadResults").addEventListener("click", function () {
+        fetchTeacherResults(false);
+      });
+      document.getElementById("btnSaveGasUrl").addEventListener("click", saveGasUrlAndReload);
+      document.getElementById("searchInput").addEventListener("input", renderTeacherDashboard);
+
+      // Event delegation: xử lý chọn đáp án bằng chỉ số (data-qid, data-opt-idx)
+      const quizContainer = document.getElementById("quizContainer");
+      quizContainer.addEventListener("click", function (event) {
+        const btn = event.target.closest(".option-btn");
+        if (!btn) return;
+        const qId = Number(btn.getAttribute("data-qid"));
+        const optIdx = Number(btn.getAttribute("data-opt-idx"));
+        if (!Number.isFinite(qId) || !Number.isFinite(optIdx)) return;
+        selectedAnswers[qId] = optIdx;
+        renderQuiz();
+      });
+
       renderQuiz();
-    });
+    }
 
     function renderQuiz() {
       const container = document.getElementById("quizContainer");
       if (!container) return;
 
-      container.innerHTML = QUESTIONS.map((item) => {
-        const currentPick = selectedAnswers[item.id] || "";
+      container.innerHTML = QUESTIONS.map(function (item) {
+        const pickedIdx = selectedAnswers[item.id];
         const btns = item.options
-          .map((opt) => {
-            const activeClass = currentPick === opt ? "option-btn selected" : "option-btn";
-            return `<button type="button" class="${activeClass}" onclick="pickAnswer(${item.id}, '${escapeJs(opt)}')">${escapeHtml(opt)}</button>`;
+          .map(function (opt, idx) {
+            let cls = "option-btn";
+            if (isSubmitted) {
+              if (idx === item.answerIndex) {
+                cls += " correct";
+              } else if (pickedIdx === idx) {
+                cls += " wrong";
+              }
+            } else if (pickedIdx === idx) {
+              cls += " selected";
+            }
+            return (
+              '<button type="button" class="' +
+              cls +
+              '" data-qid="' +
+              item.id +
+              '" data-opt-idx="' +
+              idx +
+              '">' +
+              escapeHtml(opt) +
+              "</button>"
+            );
           })
           .join("");
 
-        return `
-          <div class="question-box">
-            <div class="q-title">${escapeHtml(item.q)}</div>
-            <div class="options-grid">${btns}</div>
-          </div>
-        `;
+        return (
+          '<div class="question-box">' +
+          '<div class="q-title">' +
+          escapeHtml(item.q) +
+          "</div>" +
+          '<div class="options-grid">' +
+          btns +
+          "</div>" +
+          "</div>"
+        );
       }).join("");
-    }
-
-    function pickAnswer(qId, optVal) {
-      selectedAnswers[qId] = optVal;
-      renderQuiz();
     }
 
     function resetQuiz() {
       selectedAnswers = {};
+      isSubmitted = false;
       const msg = document.getElementById("studentMessage");
       msg.className = "hidden";
       msg.textContent = "";
@@ -512,42 +568,47 @@
       const stageEl = document.getElementById("studentStage");
       const msgEl = document.getElementById("studentMessage");
 
-      const hoTen = (nameEl?.value || "").trim();
-      const lop = (classEl?.value || "").trim();
-      const aiDaChoi = (stageEl?.value || "Ôn tập Toán").trim();
+      const hoTen = (nameEl ? nameEl.value : "").trim();
+      const lop = (classEl ? classEl.value : "").trim();
+      const aiDaChoi = (stageEl ? stageEl.value : "Ôn tập Toán").trim();
 
       msgEl.classList.remove("hidden");
 
       if (!hoTen) {
         msgEl.className = "result-banner msg-err";
         msgEl.textContent = "⚠️ Vui lòng nhập Họ và tên học sinh trước khi nộp bài.";
-        nameEl?.focus();
+        if (nameEl) nameEl.focus();
         return;
       }
 
       if (!lop) {
         msgEl.className = "result-banner msg-err";
         msgEl.textContent = "⚠️ Vui lòng nhập Lớp (ví dụ: 7A) trước khi nộp bài.";
-        classEl?.focus();
+        if (classEl) classEl.focus();
         return;
       }
 
       let dung = 0;
-      for (const item of QUESTIONS) {
-        if (selectedAnswers[item.id] === item.answer) {
+      for (let i = 0; i < QUESTIONS.length; i++) {
+        const item = QUESTIONS[i];
+        if (selectedAnswers[item.id] === item.answerIndex) {
           dung += 1;
         }
       }
+
+      isSubmitted = true;
+      renderQuiz();
+
       const tong = QUESTIONS.length;
       const thoiGian = new Date().toLocaleString("vi-VN");
 
       const payload = {
-        hoTen,
-        lop,
-        aiDaChoi,
+        hoTen: hoTen,
+        lop: lop,
+        aiDaChoi: aiDaChoi,
         soCauDung: dung,
         tongSoCau: tong,
-        thoiGian
+        thoiGian: thoiGian
       };
 
       const normalized = normalizeRecord(payload);
@@ -561,23 +622,43 @@
           mode: "no-cors",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload)
-        }).catch(() => {});
+        }).catch(function () {});
         msgEl.className = "result-banner msg-ok";
-        msgEl.textContent = `✅ ${hoTen} (Lớp ${lop}) đã nộp bài: đúng ${dung}/${tong} câu. Kết quả đã được lưu và gửi lên Google Sheets.`;
+        msgEl.textContent =
+          "✅ " +
+          hoTen +
+          " (Lớp " +
+          lop +
+          ") đã nộp bài: đúng " +
+          dung +
+          "/" +
+          tong +
+          " câu. Kết quả đã được lưu và gửi lên Google Sheets.";
       } else {
         msgEl.className = "result-banner msg-ok";
-        msgEl.textContent = `✅ ${hoTen} (Lớp ${lop}) đã nộp bài: đúng ${dung}/${tong} câu. Kết quả đã lưu trên máy (chưa cấu hình URL Google Sheets).`;
+        msgEl.textContent =
+          "✅ " +
+          hoTen +
+          " (Lớp " +
+          lop +
+          ") đã nộp bài: đúng " +
+          dung +
+          "/" +
+          tong +
+          " câu. Kết quả đã lưu trên máy (chưa cấu hình URL Google Sheets).";
       }
     }
 
     function getGasUrl() {
-      const inputVal = (document.getElementById("gasUrlInput")?.value || "").trim();
+      const el = document.getElementById("gasUrlInput");
+      const inputVal = (el ? el.value : "").trim();
       if (inputVal) return inputVal;
       return (localStorage.getItem(STORAGE_KEY_URL) || "").trim();
     }
 
     function saveGasUrlAndReload() {
-      const url = (document.getElementById("gasUrlInput")?.value || "").trim();
+      const el = document.getElementById("gasUrlInput");
+      const url = (el ? el.value : "").trim();
       localStorage.setItem(STORAGE_KEY_URL, url);
       fetchTeacherResults(false);
     }
@@ -607,7 +688,9 @@
       if (!record || typeof record !== "object") return "";
 
       const entries = Array.isArray(record)
-        ? record.map((val, i) => [String(i), val])
+        ? record.map(function (val, i) {
+            return [String(i), val];
+          })
         : Object.entries(record);
 
       const exactCandidates = [
@@ -621,46 +704,60 @@
         "name"
       ];
 
-      const normalizedMap = entries.map(([k, v]) => ({
-        rawKey: k,
-        normKey: normalizeKey(k),
-        val: v
-      }));
+      const normalizedMap = entries.map(function (pair) {
+        return {
+          rawKey: pair[0],
+          normKey: normalizeKey(pair[0]),
+          val: pair[1]
+        };
+      });
 
-      for (const candidate of exactCandidates) {
-        const found = normalizedMap.find(
-          (item) => item.normKey === candidate && String(item.val ?? "").trim() !== ""
-        );
+      for (let i = 0; i < exactCandidates.length; i++) {
+        const candidate = exactCandidates[i];
+        const found = normalizedMap.find(function (item) {
+          return item.normKey === candidate && String(item.val == null ? "" : item.val).trim() !== "";
+        });
         if (found) return String(found.val).trim();
       }
 
-      const partialFound = normalizedMap.find((item) => {
-        const strVal = String(item.val ?? "").trim();
+      const partialFound = normalizedMap.find(function (item) {
+        const strVal = String(item.val == null ? "" : item.val).trim();
         if (!strVal) return false;
         const k = item.normKey;
         return (
-          k.includes("hoten") ||
-          k.includes("tenhocsinh") ||
-          k.includes("studentname") ||
-          k.includes("fullname") ||
-          (k.includes("ten") && !k.includes("bai") && !k.includes("chuong") && !k.includes("chuyen") && !k.includes("lop") && !k.includes("nhanvat")) ||
-          (k.includes("name") && !k.includes("class") && !k.includes("stage") && !k.includes("topic"))
+          k.indexOf("hoten") !== -1 ||
+          k.indexOf("tenhocsinh") !== -1 ||
+          k.indexOf("studentname") !== -1 ||
+          k.indexOf("fullname") !== -1 ||
+          (k.indexOf("ten") !== -1 &&
+            k.indexOf("bai") === -1 &&
+            k.indexOf("chuong") === -1 &&
+            k.indexOf("chuyen") === -1 &&
+            k.indexOf("lop") === -1 &&
+            k.indexOf("nhanvat") === -1) ||
+          (k.indexOf("name") !== -1 &&
+            k.indexOf("class") === -1 &&
+            k.indexOf("stage") === -1 &&
+            k.indexOf("topic") === -1)
         );
       });
 
       return partialFound ? String(partialFound.val).trim() : "";
     }
 
-    function extractFieldByKeywords(record, keywords, fallback = "") {
+    function extractFieldByKeywords(record, keywords, fallback) {
       if (!record || typeof record !== "object") return fallback;
-      const entries = Object.entries(record).map(([k, v]) => ({
-        normKey: normalizeKey(k),
-        val: v
-      }));
-      for (const kw of keywords) {
-        const hit = entries.find(
-          (item) => item.normKey.includes(kw) && String(item.val ?? "").trim() !== ""
-        );
+      const entries = Object.entries(record).map(function (pair) {
+        return {
+          normKey: normalizeKey(pair[0]),
+          val: pair[1]
+        };
+      });
+      for (let i = 0; i < keywords.length; i++) {
+        const kw = keywords[i];
+        const hit = entries.find(function (item) {
+          return item.normKey.indexOf(kw) !== -1 && String(item.val == null ? "" : item.val).trim() !== "";
+        });
         if (hit) return String(hit.val).trim();
       }
       return fallback;
@@ -671,42 +768,49 @@
       const lop = extractFieldByKeywords(raw, ["lop", "class"], "");
       const chang = extractFieldByKeywords(raw, ["aidachoi", "stage", "bai", "chuyen", "topic"], "Bài ôn tập");
       const dung = Number(extractFieldByKeywords(raw, ["socaudung", "correct", "dung", "diem"], 0)) || 0;
-      const tong = Number(extractFieldByKeywords(raw, ["tongsocau", "total", "tong"], QUESTIONS.length)) || QUESTIONS.length;
+      const tong =
+        Number(extractFieldByKeywords(raw, ["tongsocau", "total", "tong"], QUESTIONS.length)) || QUESTIONS.length;
       const thoiGian = extractFieldByKeywords(raw, ["thoigian", "timestamp", "time", "ngay", "date"], "");
 
       return {
         hoTen: hoTen || "(Chưa ghi tên)",
         hasName: Boolean(hoTen),
-        lop,
-        chang,
+        lop: lop,
+        chang: chang,
         soCauDung: dung,
         tongSoCau: tong,
-        thoiGian
+        thoiGian: thoiGian
       };
     }
 
-    async function fetchTeacherResults(isAuto = false) {
+    async function fetchTeacherResults(isAuto) {
       const banner = document.getElementById("syncStatus");
       const url = getGasUrl();
 
       if (!url) {
         banner.className = "status-banner status-warn";
-        banner.innerHTML = `<span>⚠️ Chưa nhập URL Google Apps Script Web App. Đang hiển thị dữ liệu lưu cục bộ (${studentResults.length} bản ghi). Hãy dán URL ở khung bên dưới rồi bấm "Lưu &amp; Tự động tải".</span>`;
+        banner.innerHTML =
+          '<span>⚠️ Chưa nhập URL Google Apps Script Web App. Đang hiển thị dữ liệu lưu cục bộ (' +
+          studentResults.length +
+          ' bản ghi). Hãy dán URL ở khung bên dưới rồi bấm "Lưu &amp; Tự động tải".</span>';
         renderTeacherDashboard();
         return;
       }
 
       banner.className = "status-banner status-warn";
-      banner.innerHTML = `<span>⏳ ${isAuto ? "Đang tự động tải kết quả từ Google Sheets..." : "Đang tải kết quả từ Google Sheets..."}</span>`;
+      banner.innerHTML =
+        "<span>⏳ " +
+        (isAuto ? "Đang tự động tải kết quả từ Google Sheets..." : "Đang tải kết quả từ Google Sheets...") +
+        "</span>";
 
       try {
-        const sep = url.includes("?") ? "&" : "?";
-        const resp = await fetch(`${url}${sep}t=${Date.now()}`, { method: "GET" });
+        const sep = url.indexOf("?") !== -1 ? "&" : "?";
+        const resp = await fetch(url + sep + "t=" + Date.now(), { method: "GET" });
         const text = await resp.text();
         let json;
         try {
           json = JSON.parse(text);
-        } catch {
+        } catch (e) {
           throw new Error("Phản hồi từ Apps Script không phải JSON hợp lệ (kiểm tra hàm doGet).");
         }
 
@@ -722,56 +826,85 @@
         saveLocalRows(studentResults);
 
         banner.className = "status-banner status-ok";
-        banner.innerHTML = `<span>✅ Đã tải thành công ${studentResults.length} kết quả học sinh từ Google Sheets (${new Date().toLocaleTimeString("vi-VN")}).</span>`;
+        banner.innerHTML =
+          "<span>✅ Đã tải thành công " +
+          studentResults.length +
+          " kết quả học sinh từ Google Sheets (" +
+          new Date().toLocaleTimeString("vi-VN") +
+          ").</span>";
         renderTeacherDashboard();
       } catch (err) {
         banner.className = "status-banner status-warn";
-        banner.innerHTML = `<span>⚠️ Không tải trực tiếp được từ Google Sheets (${err.message}). Đang hiển thị dữ liệu hiện có trên máy.</span>`;
+        banner.innerHTML =
+          "<span>⚠️ Không tải trực tiếp được từ Google Sheets (" +
+          escapeHtml(err.message) +
+          "). Đang hiển thị dữ liệu hiện có trên máy.</span>";
         renderTeacherDashboard();
       }
     }
 
     function renderTeacherDashboard() {
-      const keyword = normalizeKey(document.getElementById("searchInput")?.value || "");
+      const searchEl = document.getElementById("searchInput");
+      const keyword = normalizeKey(searchEl ? searchEl.value : "");
       const tbody = document.getElementById("resultsTableBody");
 
-      const filtered = studentResults.filter((item) => {
+      const filtered = studentResults.filter(function (item) {
         if (!keyword) return true;
-        const hay = normalizeKey(`${item.hoTen} ${item.lop} ${item.chang}`);
-        return hay.includes(keyword);
+        const hay = normalizeKey(item.hoTen + " " + item.lop + " " + item.chang);
+        return hay.indexOf(keyword) !== -1;
       });
 
       const totalCount = studentResults.length;
-      const namedCount = studentResults.filter((r) => r.hasName).length;
+      const namedCount = studentResults.filter(function (r) {
+        return r.hasName;
+      }).length;
       const avgPct =
         totalCount > 0
           ? Math.round(
-              (studentResults.reduce((acc, r) => acc + (r.soCauDung / Math.max(1, r.tongSoCau)) * 100, 0) /
-                totalCount) * 10
+              (studentResults.reduce(function (acc, r) {
+                return acc + (r.soCauDung / Math.max(1, r.tongSoCau)) * 100;
+              }, 0) /
+                totalCount) *
+                10
             ) / 10
           : 0;
 
       document.getElementById("statTotal").textContent = String(totalCount);
       document.getElementById("statNamed").textContent = String(namedCount);
-      document.getElementById("statAvg").textContent = `${avgPct}%`;
+      document.getElementById("statAvg").textContent = avgPct + "%";
 
       if (!filtered.length) {
-        tbody.innerHTML = `<tr><td colspan="6" class="empty-row">Không có dữ liệu phù hợp để hiển thị.</td></tr>`;
+        tbody.innerHTML = '<tr><td colspan="6" class="empty-row">Không có dữ liệu phù hợp để hiển thị.</td></tr>';
         return;
       }
 
       tbody.innerHTML = filtered
-        .map(
-          (row, idx) => `
-          <tr>
-            <td>${idx + 1}</td>
-            <td><strong>${escapeHtml(row.hoTen)}</strong></td>
-            <td>${escapeHtml(row.lop || "-")}</td>
-            <td>${escapeHtml(row.chang || "-")}</td>
-            <td>${row.soCauDung} / ${row.tongSoCau}</td>
-            <td>${escapeHtml(row.thoiGian || "-")}</td>
-          </tr>`
-        )
+        .map(function (row, idx) {
+          return (
+            "<tr>" +
+            "<td>" +
+            (idx + 1) +
+            "</td>" +
+            "<td><strong>" +
+            escapeHtml(row.hoTen) +
+            "</strong></td>" +
+            "<td>" +
+            escapeHtml(row.lop || "-") +
+            "</td>" +
+            "<td>" +
+            escapeHtml(row.chang || "-") +
+            "</td>" +
+            "<td>" +
+            row.soCauDung +
+            " / " +
+            row.tongSoCau +
+            "</td>" +
+            "<td>" +
+            escapeHtml(row.thoiGian || "-") +
+            "</td>" +
+            "</tr>"
+          );
+        })
         .join("");
     }
 
@@ -779,7 +912,7 @@
       try {
         const raw = localStorage.getItem(STORAGE_KEY_LOCAL_ROWS);
         return raw ? JSON.parse(raw) : [];
-      } catch {
+      } catch (e) {
         return [];
       }
     }
@@ -787,7 +920,7 @@
     function saveLocalRows(rows) {
       try {
         localStorage.setItem(STORAGE_KEY_LOCAL_ROWS, JSON.stringify(rows));
-      } catch {}
+      } catch (e) {}
     }
 
     function escapeHtml(str) {
@@ -798,8 +931,10 @@
         .replace(/"/g, "&quot;");
     }
 
-    function escapeJs(str) {
-      return String(str).replace(/\/g, "\\").replace(/'/g, "\'");
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", initApp);
+    } else {
+      initApp();
     }
   </script>
 </body>
