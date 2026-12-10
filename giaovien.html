@@ -22,12 +22,11 @@ table{border-collapse:collapse;width:100%}th{font-size:.75rem;text-align:left;op
 .t1{background:#1e8449}.t2{background:#2e86c1}.t3{background:#d99a1e}.t4{background:#cc4b44}
 .warn{background:#fff6dc;color:#5b4300;border:1px solid #e6c874;border-radius:12px;padding:10px 14px;margin:10px 0}.warn li{margin:3px 0}
 .sub-badge{display:inline-block;background:var(--soft);color:var(--pri);border-radius:8px;padding:2px 8px;font-size:.78rem;font-weight:bold}
+.raw-pill{display:inline-block;background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:.75rem;margin-left:4px;opacity:.85}
 </style></head><body><div id="app"></div>
 <script>
-// Đường dẫn Web App đồng bộ trực tiếp với file trò chơi Vương Quốc Số Thực (index_3.html)
 const GAS_URL='https://script.google.com/macros/s/AKfycbzMXW6_DUzlx1TL8aQeij6ExsipPm3QRm4EnLkHSAJmAfhA738jvx1Jwe0bnGaro7oV/exec';
 
-// 5 dạng kiến thức Chương II: Số thực (Toán 7 KNTT) khớp với trò chơi Vương Quốc Số Thực
 const DN5=[
   '',
   'Dạng 1: Số thập phân & Làm tròn',
@@ -55,6 +54,86 @@ const url=()=>ld('gv_url_sothuc','')||GAS_URL,fm=n=>String(Math.round((+n||0)*10
 let DATA=[],RAW_COUNT=0,CF='',NQ='',CLS=[],TT='',ST='',N0=null,AUTO=ld('gv_auto',true),timer=null,BUSY=false,ND=5;
 const DN=()=>ND==4?DN4:DN5,TIP=()=>ND==4?TIP4:TIP5,DS=()=>Array.from({length:ND},(_,i)=>i+1);
 
+function normKey(k){
+  return String(k||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase().replace(/[^a-z0-9]/g,'');
+}
+
+function isPlaceholderName(val){
+  const nk=normKey(val);
+  return !nk || nk==='hocsinh' || nk==='hs' || nk==='student' || nk==='chaghiten' || nk==='chuaghiten';
+}
+
+function extractNameDeep(obj){
+  if(!obj || typeof obj!=='object')return '';
+  const entries=Array.isArray(obj)?obj.map((v,i)=>[String(i),v]):Object.entries(obj);
+
+  // 1. Ưu tiên khớp chính xác các khóa tên học sinh (hỗ trợ cả tiếng Việt có dấu, không dấu, viết hoa, snake_case, camelCase)
+  const exactKeys=[
+    'hoten','hovaten','tenhocsinh','tenhs','hocsinh','studentname','student','fullname','name'
+  ];
+  for(const k of exactKeys){
+    for(const [rawK,val] of entries){
+      if(normKey(rawK)===k && val!=null){
+        const s=String(val).trim();
+        if(s && !isPlaceholderName(s))return s;
+      }
+    }
+  }
+
+  // 2. Quét từ khóa mở rộng chứa "ten" hoặc "name" (tránh nhầm với tên bài/chặng/lớp/nhân vật/sheet)
+  for(const [rawK,val] of entries){
+    if(val==null)continue;
+    const nk=normKey(rawK);
+    const s=String(val).trim();
+    if(!s || isPlaceholderName(s))continue;
+    const isNameKey=(
+      nk.includes('hoten') ||
+      nk.includes('tenhocsinh') ||
+      nk.includes('studentname') ||
+      nk.includes('fullname') ||
+      (nk.includes('ten') && !nk.includes('bai') && !nk.includes('chuong') && !nk.includes('chuyen') && !nk.includes('lop') && !nk.includes('nhanvat') && !nk.includes('dang') && !nk.includes('sheet') && !nk.includes('file')) ||
+      (nk.includes('name') && !nk.includes('class') && !nk.includes('stage') && !nk.includes('topic') && !nk.includes('role') && !nk.includes('sheet'))
+    );
+    if(isNameKey)return s;
+  }
+
+  // 3. Nếu bản ghi có đối tượng/chuỗi JSON lồng bên trong (ví dụ payload, data, student, player)
+  for(const [rawK,val] of entries){
+    if(val && typeof val==='object'){
+      const nested=extractNameDeep(val);
+      if(nested)return nested;
+    }else if(typeof val==='string' && (val.trim().startsWith('{') || val.trim().startsWith('['))){
+      try{
+        const parsed=JSON.parse(val);
+        const nested=extractNameDeep(parsed);
+        if(nested)return nested;
+      }catch(e){}
+    }
+  }
+
+  return '';
+}
+
+function extractFieldDeep(obj, candidates, fallback=''){
+  if(!obj || typeof obj!=='object')return fallback;
+  const entries=Array.isArray(obj)?obj.map((v,i)=>[String(i),v]):Object.entries(obj);
+  for(const cand of candidates){
+    for(const [rawK,val] of entries){
+      if(normKey(rawK)===cand && val!=null && String(val).trim()!==''){
+        return String(val).trim();
+      }
+    }
+  }
+  for(const cand of candidates){
+    for(const [rawK,val] of entries){
+      if(normKey(rawK).includes(cand) && val!=null && String(val).trim()!==''){
+        return String(val).trim();
+      }
+    }
+  }
+  return fallback;
+}
+
 function mapTopicNameToIdx(rawTopic){
   const s=String(rawTopic||'').toLowerCase();
   if(s.includes('thập phân')||s.includes('thap phan')||s.includes('làm tròn')||s.includes('lam tron'))return 1;
@@ -70,25 +149,50 @@ function parseStageNum(aiStr){
   return m?Number(m[1]):0;
 }
 
-// Chuẩn hóa và gộp nhiều lượt nộp bài của cùng 1 học sinh từ trò chơi Vương Quốc Số Thực (index_3.html)
 function normalizeAndGroup(rawList){
   const arr=Array.isArray(rawList)?rawList:[];
   const map={};
 
-  arr.forEach(r=>{
-    if(!r||typeof r!=='object')return;
-    const name=String(r.hoTen||r['Họ và tên']||r.name||'').trim();
-    if(!name)return;
-    const cls=String(r.lop||r['Lớp']||r.className||r.cls||'7A').trim()||'7A';
-    const key=name.toLowerCase()+'__'+cls.toLowerCase();
+  arr.forEach((r, rowIdx)=>{
+    if(!r || typeof r!=='object')return;
+
+    // Nếu bản ghi là mảng hàng Sheet (ví dụ [timestamp, hoTen, lop, ...])
+    let rec=r;
+    if(Array.isArray(r)){
+      rec={
+        timestamp: r[0],
+        hoTen: r[1],
+        lop: r[2],
+        lopNhanVat: r[3],
+        aiDaChoi: r[4],
+        doKho: r[5],
+        soCauDung: r[6],
+        tongSoCau: r[7],
+        cacDangBaiLamSai: r[8]
+      };
+    }
+
+    const extractedName=extractNameDeep(rec);
+    const cls=extractFieldDeep(rec, ['lop','class','className','cls'], '7A') || '7A';
+    const ts=extractFieldDeep(rec, ['timestamp','thoigian','thoiGian','time','ngay'], '');
+
+    // Giữ tên thực tế của học sinh; nếu cột tên thực sự trống trong Sheet thì hiển thị rõ ràng kèm mã lượt để không nhầm lẫn
+    const name=extractedName || ('(Chưa ghi tên - Lượt #'+(rowIdx+1)+')');
+    const isMissingName=!extractedName;
+
+    // Nếu thiếu tên thật sự thì nhóm theo từng dòng/lượt để không gộp nhầm nhiều học sinh khác nhau thành 1 người
+    const key=isMissingName
+      ? ('__missing__'+rowIdx+'__'+cls.toLowerCase())
+      : (name.toLowerCase()+'__'+cls.toLowerCase());
 
     if(!map[key]){
       map[key]={
         name,
+        isMissingName,
         cls,
-        role:String(r.lopNhanVat||r['Lớp nhân vật']||'').trim(),
-        stageBest:{},        // Lưu số câu đúng cao nhất từng ải (1..4)
-        stageStars:{},       // Lưu số sao cao nhất từng ải (1..4)
+        role:extractFieldDeep(rec, ['lopnhanvat','nhanvat','role','avatar'], ''),
+        stageBest:{},
+        stageStars:{},
         attempts:0,
         lastTime:'',
         lastLevel:'',
@@ -104,19 +208,18 @@ function normalizeAndGroup(rawList){
 
     const g=map[key];
     g.attempts+=1;
-    if(r.lopNhanVat||r['Lớp nhân vật'])g.role=String(r.lopNhanVat||r['Lớp nhân vật']).trim();
-    const ts=String(r.timestamp||r['Thời gian']||r.thoiGian||'').trim();
+    const roleVal=extractFieldDeep(rec, ['lopnhanvat','nhanvat','role'], '');
+    if(roleVal)g.role=roleVal;
     if(ts)g.lastTime=ts;
-    const dk=String(r.doKho||r['Độ khó']||r.chosenLevel||'').trim();
+    const dk=extractFieldDeep(rec, ['dokho','doKho','chosenLevel','level'], '');
     if(dk)g.lastLevel=dk;
 
-    // 1. Lấy dữ liệu từng lượt chơi từ index_3.html (soCauDung / tongSoCau / aiDaChoi)
-    const stageCorrect=r.soCauDung!=null?Number(r.soCauDung):(r['Số câu đúng']!=null?Number(r['Số câu đúng']):null);
-    const stageTotal=r.tongSoCau!=null?Number(r.tongSoCau):(r['Tổng số câu']!=null?Number(r['Tổng số câu']):10);
-    const aiStr=String(r.aiDaChoi||r['Ải đã chơi']||'');
+    const rawCorrect=extractFieldDeep(rec, ['socaudung','soCauDung','correct','dung'], '');
+    const stageCorrect=rawCorrect!=='' && !isNaN(Number(rawCorrect)) ? Number(rawCorrect) : null;
+    const aiStr=extractFieldDeep(rec, ['aidachoi','aiDaChoi','stage','ai'], '');
     const stNum=parseStageNum(aiStr);
 
-    if(stageCorrect!=null && !isNaN(stageCorrect)){
+    if(stageCorrect!=null){
       if(stNum>=1 && stNum<=4){
         const prevC=g.stageBest[stNum]||0;
         if(stageCorrect>prevC)g.stageBest[stNum]=stageCorrect;
@@ -124,13 +227,11 @@ function normalizeAndGroup(rawList){
         const prevS=g.stageStars[stNum]||0;
         if(starsEarned>prevS)g.stageStars[stNum]=starsEarned;
       }else{
-        // Trường hợp chơi "Kho ôn tập" hoặc lượt không gắn số ải cụ thể
         g.extraCorrect=(g.extraCorrect||0)+stageCorrect;
       }
     }
 
-    // 2. Lấy chi tiết từng dạng bài (chiTietDangBai từ index_3.html hoặc wrongByTopic/totalByTopic)
-    let chiTiet=r.chiTietDangBai;
+    let chiTiet=rec.chiTietDangBai;
     if(typeof chiTiet==='string'){
       try{chiTiet=JSON.parse(chiTiet)}catch(e){chiTiet=null}
     }
@@ -144,10 +245,9 @@ function normalizeAndGroup(rawList){
           g.st[idx].r+=Math.max(0,daLam-lamSai);
         }
       });
-    }else if(Array.isArray(r.wrongByTopic)){
-      // Đồng bộ mảng 5 phần tử tích lũy mới nhất từ index_3.html
-      const wArr=r.wrongByTopic;
-      const tArr=Array.isArray(r.totalByTopic)?r.totalByTopic:null;
+    }else if(Array.isArray(rec.wrongByTopic)){
+      const wArr=rec.wrongByTopic;
+      const tArr=Array.isArray(rec.totalByTopic)?rec.totalByTopic:null;
       for(let d=1;d<=5;d++){
         const wVal=Number(wArr[d-1])||0;
         const tVal=tArr?(Number(tArr[d-1])||wVal):Math.max(g.st[d].t,wVal);
@@ -157,8 +257,7 @@ function normalizeAndGroup(rawList){
         }
       }
     }else{
-      // Fallback đọc chuỗi "Các dạng bài làm sai" từ cột Google Sheet
-      const wrongStr=String(r.cacDangBaiLamSai||r['Các dạng bài làm sai']||'');
+      const wrongStr=extractFieldDeep(rec, ['cacdangbailamsai','cacDangBaiLamSai','weakTopic'], '');
       if(wrongStr && wrongStr!=='Không có'){
         wrongStr.split(',').forEach(part=>{
           const idx=mapTopicNameToIdx(part);
@@ -169,13 +268,12 @@ function normalizeAndGroup(rawList){
       }
     }
 
-    // 3. Lưu thêm thông tin tổng hợp nếu dòng dữ liệu có sẵn
-    if(r.completedStages!=null)g.directStages=Math.max(g.directStages,Number(r.completedStages)||0);
-    if(r.completedAll4)g.directAll=true;
-    if(r.stars!=null)g.directStars=Math.max(g.directStars||0,Number(r.stars)||0);
-    if(r.level!=null)g.directLevel=Math.max(g.directLevel||1,Number(r.level)||1);
-    if(r.total10!=null||r.score!=null){
-      let s=r.total10!=null?+r.total10:+r.score;
+    if(rec.completedStages!=null)g.directStages=Math.max(g.directStages,Number(rec.completedStages)||0);
+    if(rec.completedAll4)g.directAll=true;
+    if(rec.stars!=null)g.directStars=Math.max(g.directStars||0,Number(rec.stars)||0);
+    if(rec.level!=null && !isNaN(Number(rec.level)))g.directLevel=Math.max(g.directLevel||1,Number(rec.level)||1);
+    if(rec.total10!=null || rec.score!=null){
+      let s=rec.total10!=null?+rec.total10:+rec.score;
       if(s>10)s=s/10;
       g.directScore=Math.round(s*10)/10;
     }
@@ -187,11 +285,9 @@ function normalizeAndGroup(rawList){
     const stages=Math.max(passedStages,g.directStages);
     const all=g.directAll || stages>=4;
 
-    // Tổng câu đúng tốt nhất trên 4 ải (tối đa 40 câu)
     const sumBest4=stageKeys.reduce((s,k)=>s+(g.stageBest[k]||0),0);
     const c40=stageKeys.length?Math.min(40,sumBest4):null;
 
-    // Quy đổi điểm thang 10: mỗi ải 10 câu tối đa 2.5 điểm => 40 câu = 10 điểm
     let score=0;
     if(g.directScore!=null){
       score=g.directScore;
@@ -199,7 +295,6 @@ function normalizeAndGroup(rawList){
       score=Math.round((c40/40)*10*10)/10;
     }
 
-    // Tổng sao (tối đa 12 sao cho 4 ải)
     const sumStars=stageKeys.reduce((s,k)=>s+(g.stageStars[k]||0),0);
     const stars=Math.max(sumStars,g.directStars||0);
     const totalCorrectAll=sumBest4+(g.extraCorrect||0);
@@ -207,6 +302,7 @@ function normalizeAndGroup(rawList){
 
     return {
       name:g.name,
+      isMissingName:g.isMissingName,
       cls:g.cls,
       role:g.role,
       attempts:g.attempts,
@@ -263,8 +359,8 @@ async function sendTest(){
   if(!u){ST='⚠ Chưa có đường dẫn Web App.';return render()}
   const p={
     action:'submit',
-    hoTen:'Học sinh thử',
-    lop:'THỬ',
+    hoTen:'Nguyễn Minh Anh',
+    lop:'7A',
     lopNhanVat:'🦊 Chiến binh',
     aiDaChoi:'Ải 1: Thung lũng Thập Phân',
     doKho:'Dễ',
@@ -276,7 +372,7 @@ async function sendTest(){
   try{
     await fetch(u,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(p)});
   }catch(e){}
-  ST='Đã gửi bản ghi thử theo chuẩn Vương Quốc Số Thực, đang tải lại…';render();setTimeout(load,3500);
+  ST='Đã gửi bản ghi thử (Nguyễn Minh Anh - 7A), đang tải lại…';render();setTimeout(load,3500);
 }
 
 const tot=(r,d)=>r.st[d]?r.st[d].t:0,wr=(r,d)=>r.st[d]?r.st[d].t-r.st[d].r:0;
@@ -301,11 +397,16 @@ function render(){
   const avgAll=pl?fl.reduce((s,r)=>s+r.score,0)/pl:0;
   const ord=D.slice().sort((a,b)=>rt(fl,b)-rt(fl,a));
   const best=fl.slice().sort((a,b)=>b.score-a.score||b.stars-a.stars)[0];
+  const missingNameCount=fl.filter(r=>r.isMissingName).length;
 
   let body='';
   if(!A.length){
     body=`<div class="warn"><b>${N0===0?'Đã kết nối thành công tới Google Sheet của trò chơi Vương Quốc Số Thực nhưng chưa có dữ liệu học sinh nào.':'Chưa có dữ liệu để hiển thị.'}</b><ul><li>Đường dẫn Web App hiện tại đã được đồng bộ sẵn với file <code>index_3.html</code> (<code>...AKfycbzMXW6...</code>).</li><li>Học sinh sẽ tự động gửi kết quả về đây ngay sau khi <b>hoàn thành một ải</b> hoặc <b>giải lại bài trong Kho ôn</b>.</li><li>Thầy/cô có thể bấm <b>“🧪 Gửi bản ghi thử”</b> bên dưới để kiểm tra đường truyền ngay lập tức.</li></ul><div class="row"><button class="btn" onclick="sendTest()">🧪 Gửi bản ghi thử</button><button class="btn o" onclick="openTest()">🔗 Mở thử kết nối</button></div></div>`;
   }else{
+    const missingWarn=missingNameCount>0
+      ? `<div class="warn"><b>Lưu ý về cột tên học sinh trên Google Sheet:</b> Có <b>${missingNameCount}</b> bản ghi trong Sheet đang để trống cột tên hoặc ghi chung chung, nên trang thống kê hiển thị <i>(Chưa ghi tên - Lượt #...)</i> thay vì gộp chung thành một người. Hãy kiểm tra hàng tiêu đề cột <b>Họ và tên</b> / <b>hoTen</b> ở sheet <code>NhatKyBaiLam</code> và đảm bảo học sinh nhập họ tên trước khi nộp bài.</div>`
+      : ``;
+
     const cards=`<div class="tc">
       <div class="sc"><span class="sn">${pl}${sz?'<small>/'+sz+'</small>':''}</span> em<div class="mut">đã tham gia${sz?` (${Math.round(pl/sz*100)}% ${cl.length} lớp)`:' · nhập sĩ số bên dưới'}</div></div>
       <div class="sc"><span class="sn">${fin.length}</span> em<div class="mut">đã vượt qua cả 4/4 ải</div></div>
@@ -331,7 +432,7 @@ function render(){
           const k=rank(r.score);
           return `<tr>
             <td>${i+1}</td>
-            <td><b>${esc(r.name)}</b>${r.all?' 🏆':''}<div class="mut">${r.attempts} lượt nộp${r.lastTime?' · '+esc(r.lastTime):''}</div></td>
+            <td><b style="${r.isMissingName?'color:var(--err,#d6453d)':''}">${esc(r.name)}</b>${r.all?' 🏆':''}<div class="mut">${r.attempts} lượt nộp${r.lastTime?' · '+esc(r.lastTime):''}</div></td>
             <td>${esc(r.cls)}</td>
             <td>${r.role?`<span class="sub-badge">${esc(r.role)}</span>`:'—'}</td>
             <td>${r.stages}/4</td>
@@ -350,7 +451,7 @@ function render(){
 
     const weak=`<div class="card wrap"><table><tr><th>HỌC SINH</th><th>ĐIỂM /10</th><th>SAO</th><th>DẠNG YẾU NHẤT CẦN ÔN</th></tr>${rows.map(r=>`<tr><td><b>${esc(r.name)}</b> (${esc(r.cls)})</td><td><b>${fm(r.score)}</b>/10</td><td>${r.stars} ⭐</td><td>${weakest(r)}</td></tr>`).join('')}</table></div>`;
 
-    body=`${cards}${dist}${cc}<h2>Bảng điểm và xếp hạng</h2>${tbl}<h2>Tỉ lệ làm sai theo 5 dạng kiến thức Chương II</h2>${chart}<h2>Dạng cả lớp sai nhiều nhất & Học sinh cần hỗ trợ</h2>${sup}<h2>Dạng yếu nhất từng học sinh</h2>${weak}`;
+    body=`${missingWarn}${cards}${dist}${cc}<h2>Bảng điểm và xếp hạng</h2>${tbl}<h2>Tỉ lệ làm sai theo 5 dạng kiến thức Chương II</h2>${chart}<h2>Dạng cả lớp sai nhiều nhất & Học sinh cần hỗ trợ</h2>${sup}<h2>Dạng yếu nhất từng học sinh</h2>${weak}`;
   }
 
   $('#app').innerHTML=`<div class="row sp"><h1>👩‍🏫 Trang giáo viên · Vương Quốc Số Thực (Toán 7)</h1><div class="row">Lớp: <select onchange="CF=this.value;render()"><option value="">Tất cả</option>${CLS.map(c=>`<option ${c==CF?'selected':''}>${esc(c)}</option>`).join('')}</select><button class="btn" onclick="load()">⬇ Tải kết quả</button><button class="btn o" onclick="csv()">Xuất CSV (Excel)</button></div></div>
