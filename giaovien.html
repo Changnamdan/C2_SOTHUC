@@ -22,7 +22,6 @@ table{border-collapse:collapse;width:100%}th{font-size:.75rem;text-align:left;op
 .t1{background:#1e8449}.t2{background:#2e86c1}.t3{background:#d99a1e}.t4{background:#cc4b44}
 .warn{background:#fff6dc;color:#5b4300;border:1px solid #e6c874;border-radius:12px;padding:10px 14px;margin:10px 0}.warn li{margin:3px 0}
 .sub-badge{display:inline-block;background:var(--soft);color:var(--pri);border-radius:8px;padding:2px 8px;font-size:.78rem;font-weight:bold}
-.raw-pill{display:inline-block;background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:1px 6px;font-size:.75rem;margin-left:4px;opacity:.85}
 </style></head><body><div id="app"></div>
 <script>
 const GAS_URL='https://script.google.com/macros/s/AKfycbzMXW6_DUzlx1TL8aQeij6ExsipPm3QRm4EnLkHSAJmAfhA738jvx1Jwe0bnGaro7oV/exec';
@@ -51,14 +50,14 @@ const $=s=>document.querySelector(s),esc=t=>String(t==null?'':t).replace(/[&<>"]
 const ld=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}};
 const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const url=()=>ld('gv_url_sothuc','')||GAS_URL,fm=n=>String(Math.round((+n||0)*10)/10).replace('.',',');
-let DATA=[],RAW_COUNT=0,CF='',NQ='',CLS=[],TT='',ST='',N0=null,AUTO=ld('gv_auto',true),timer=null,BUSY=false,ND=5;
+let DATA=[],RAW_COUNT=0,RAW_KEYS=[],CF='',NQ='',CLS=[],TT='',ST='',N0=null,AUTO=ld('gv_auto',true),timer=null,BUSY=false,ND=5;
 const DN=()=>ND==4?DN4:DN5,TIP=()=>ND==4?TIP4:TIP5,DS=()=>Array.from({length:ND},(_,i)=>i+1);
 
 function normKey(k){
   return String(k||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase().replace(/[^a-z0-9]/g,'');
 }
 
-function isPlaceholderName(val){
+function isGenericName(val){
   const nk=normKey(val);
   return !nk || nk==='hocsinh' || nk==='hs' || nk==='student' || nk==='chaghiten' || nk==='chuaghiten';
 }
@@ -67,7 +66,6 @@ function extractNameDeep(obj){
   if(!obj || typeof obj!=='object')return '';
   const entries=Array.isArray(obj)?obj.map((v,i)=>[String(i),v]):Object.entries(obj);
 
-  // 1. Ưu tiên khớp chính xác các khóa tên học sinh (hỗ trợ cả tiếng Việt có dấu, không dấu, viết hoa, snake_case, camelCase)
   const exactKeys=[
     'hoten','hovaten','tenhocsinh','tenhs','hocsinh','studentname','student','fullname','name'
   ];
@@ -75,17 +73,16 @@ function extractNameDeep(obj){
     for(const [rawK,val] of entries){
       if(normKey(rawK)===k && val!=null){
         const s=String(val).trim();
-        if(s && !isPlaceholderName(s))return s;
+        if(s && !isGenericName(s))return s;
       }
     }
   }
 
-  // 2. Quét từ khóa mở rộng chứa "ten" hoặc "name" (tránh nhầm với tên bài/chặng/lớp/nhân vật/sheet)
   for(const [rawK,val] of entries){
     if(val==null)continue;
     const nk=normKey(rawK);
     const s=String(val).trim();
-    if(!s || isPlaceholderName(s))continue;
+    if(!s || isGenericName(s))continue;
     const isNameKey=(
       nk.includes('hoten') ||
       nk.includes('tenhocsinh') ||
@@ -97,20 +94,17 @@ function extractNameDeep(obj){
     if(isNameKey)return s;
   }
 
-  // 3. Nếu bản ghi có đối tượng/chuỗi JSON lồng bên trong (ví dụ payload, data, student, player)
-  for(const [rawK,val] of entries){
+  for(const [,val] of entries){
     if(val && typeof val==='object'){
       const nested=extractNameDeep(val);
       if(nested)return nested;
     }else if(typeof val==='string' && (val.trim().startsWith('{') || val.trim().startsWith('['))){
       try{
-        const parsed=JSON.parse(val);
-        const nested=extractNameDeep(parsed);
+        const nested=extractNameDeep(JSON.parse(val));
         if(nested)return nested;
       }catch(e){}
     }
   }
-
   return '';
 }
 
@@ -151,12 +145,18 @@ function parseStageNum(aiStr){
 
 function normalizeAndGroup(rawList){
   const arr=Array.isArray(rawList)?rawList:[];
-  const map={};
+  const keySet=new Set();
+  arr.forEach(r=>{
+    if(r && typeof r==='object' && !Array.isArray(r)){
+      Object.keys(r).forEach(k=>keySet.add(k));
+    }
+  });
+  RAW_KEYS=[...keySet];
 
+  const map={};
   arr.forEach((r, rowIdx)=>{
     if(!r || typeof r!=='object')return;
 
-    // Nếu bản ghi là mảng hàng Sheet (ví dụ [timestamp, hoTen, lop, ...])
     let rec=r;
     if(Array.isArray(r)){
       rec={
@@ -176,11 +176,10 @@ function normalizeAndGroup(rawList){
     const cls=extractFieldDeep(rec, ['lop','class','className','cls'], '7A') || '7A';
     const ts=extractFieldDeep(rec, ['timestamp','thoigian','thoiGian','time','ngay'], '');
 
-    // Giữ tên thực tế của học sinh; nếu cột tên thực sự trống trong Sheet thì hiển thị rõ ràng kèm mã lượt để không nhầm lẫn
-    const name=extractedName || ('(Chưa ghi tên - Lượt #'+(rowIdx+1)+')');
+    // Nếu trên Sheet chỉ lưu chữ "Học sinh" hoặc để trống tên thì hiển thị rõ để phân biệt từng lượt/lớp
     const isMissingName=!extractedName;
+    const name=extractedName || ('Học sinh (Chưa nhập tên - #'+(rowIdx+1)+')');
 
-    // Nếu thiếu tên thật sự thì nhóm theo từng dòng/lượt để không gộp nhầm nhiều học sinh khác nhau thành 1 người
     const key=isMissingName
       ? ('__missing__'+rowIdx+'__'+cls.toLowerCase())
       : (name.toLowerCase()+'__'+cls.toLowerCase());
@@ -404,7 +403,7 @@ function render(){
     body=`<div class="warn"><b>${N0===0?'Đã kết nối thành công tới Google Sheet của trò chơi Vương Quốc Số Thực nhưng chưa có dữ liệu học sinh nào.':'Chưa có dữ liệu để hiển thị.'}</b><ul><li>Đường dẫn Web App hiện tại đã được đồng bộ sẵn với file <code>index_3.html</code> (<code>...AKfycbzMXW6...</code>).</li><li>Học sinh sẽ tự động gửi kết quả về đây ngay sau khi <b>hoàn thành một ải</b> hoặc <b>giải lại bài trong Kho ôn</b>.</li><li>Thầy/cô có thể bấm <b>“🧪 Gửi bản ghi thử”</b> bên dưới để kiểm tra đường truyền ngay lập tức.</li></ul><div class="row"><button class="btn" onclick="sendTest()">🧪 Gửi bản ghi thử</button><button class="btn o" onclick="openTest()">🔗 Mở thử kết nối</button></div></div>`;
   }else{
     const missingWarn=missingNameCount>0
-      ? `<div class="warn"><b>Lưu ý về cột tên học sinh trên Google Sheet:</b> Có <b>${missingNameCount}</b> bản ghi trong Sheet đang để trống cột tên hoặc ghi chung chung, nên trang thống kê hiển thị <i>(Chưa ghi tên - Lượt #...)</i> thay vì gộp chung thành một người. Hãy kiểm tra hàng tiêu đề cột <b>Họ và tên</b> / <b>hoTen</b> ở sheet <code>NhatKyBaiLam</code> và đảm bảo học sinh nhập họ tên trước khi nộp bài.</div>`
+      ? `<div class="warn"><b>Vì sao đang hiện "Học sinh (Chưa nhập tên...)"?</b><ul><li>Trong dữ liệu từ Google Sheet của các lượt nộp trước (ví dụ 7A, 7B, 7D, THU), cột tên đang ghi sẵn chữ mặc định <b>"Học sinh"</b> hoặc để trống do học sinh chưa nhập họ tên thật lúc tạo nhân vật/làm bài.</li><li>Ngoài ra, hãy đảm bảo thầy/cô đã cập nhật file <code>giaovien_lay_v4.html</code> lên link trang giáo viên (<code>changnamdan.github.io/C2_SOTHUC/giaovien</code>) để áp dụng bản sửa mới nhất.${RAW_KEYS.length?`<br><span class="mut">Các cột nhận được từ Sheet: <code>${esc(RAW_KEYS.join(', '))}</code></span>`:''}</li></ul></div>`
       : ``;
 
     const cards=`<div class="tc">
