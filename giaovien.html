@@ -50,7 +50,7 @@ const $=s=>document.querySelector(s),esc=t=>String(t==null?'':t).replace(/[&<>"]
 const ld=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}};
 const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const url=()=>ld('gv_url_sothuc','')||GAS_URL,fm=n=>String(Math.round((+n||0)*10)/10).replace('.',',');
-let DATA=[],RAW_COUNT=0,SKIPPED_UNNAMED=0,HIDE_UNNAMED=ld('gv_hide_unnamed',true),CF='',NQ='',CLS=[],TT='',ST='',N0=null,AUTO=ld('gv_auto',true),timer=null,BUSY=false,ND=5;
+let DATA=[],RAW_COUNT=0,SKIPPED_UNNAMED=0,HIDE_UNNAMED=true,CF='',NQ='',CLS=[],TT='',ST='',N0=null,AUTO=ld('gv_auto',true),timer=null,BUSY=false,ND=5;
 const DN=()=>ND==4?DN4:DN5,TIP=()=>ND==4?TIP4:TIP5,DS=()=>Array.from({length:ND},(_,i)=>i+1);
 
 function normKey(k){
@@ -290,7 +290,6 @@ async function load(){
 
 function toggleHideUnnamed(v){
   HIDE_UNNAMED=v;
-  sv('gv_hide_unnamed',v);
   DATA=normalizeAndGroup(LAST_RAW);
   render();
 }
