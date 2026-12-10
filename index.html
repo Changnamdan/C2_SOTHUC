@@ -1034,9 +1034,10 @@ button, input, select, textarea { font-family: inherit; }
           <div id="home-name-hint" style="font-size:0.78rem; color:var(--on-surface-variant);">Nhập họ tên để tự động lưu và đồng bộ điểm cho giáo viên.</div>
         </div>
         <button id="btn-continue" class="btn btn-primary btn-full" style="display:none;" onclick="continueGame()">
-          ▶ Vào chơi: <span id="cont-label"></span>
+          ▶ Tiếp tục: <span id="cont-label"></span>
         </button>
-        <button class="btn btn-secondary btn-full" onclick="openCharModal()">✨ Tạo / Đổi nhân vật</button>
+        <button id="btn-new-student" class="btn btn-secondary btn-full" onclick="startNewStudentSession()">🆕 Học sinh mới / Chơi mới</button>
+        <button class="btn btn-outline btn-full" onclick="openCharModal(false)">✨ Tạo nhân vật tùy chỉnh</button>
         <div class="row-actions">
           <button id="btn-sfx" class="btn btn-outline btn-sm" onclick="toggleSfx()">🔊 Âm thanh: Bật</button>
           <button id="btn-bgm" class="btn btn-outline btn-sm" onclick="toggleBgm()">🎵 Nhạc nền: Tắt</button>
@@ -1129,6 +1130,7 @@ button, input, select, textarea { font-family: inherit; }
         <div id="profile-summary" style="font-size:0.95rem; line-height:1.6;"></div>
         <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;">
           <button class="btn btn-secondary btn-sm" onclick="openCharModal(true)">✏️ Sửa họ tên / lớp</button>
+          <button class="btn btn-outline btn-sm" onclick="startNewStudentSession()">🆕 Học sinh khác chơi mới</button>
         </div>
       </div>
       <div class="card card-sky">
@@ -1931,6 +1933,29 @@ function refreshHome() {
 }
 
 let isEditMode = false;
+function startNewStudentSession() {
+  if (appState.player && isValidStudentName(appState.player.name)) {
+    const ok = window.confirm(`Bắt đầu lượt chơi mới cho học sinh khác?\n(Tiến trình hiện tại của "${appState.player.name}" trên máy này sẽ được đặt lại về Cấp 1 — 0 sao để bạn mới vào chơi từ đầu.)`);
+    if (!ok) return;
+  }
+  appState.player = null;
+  selAvatar = AVATARS[0];
+  selRole = ROLES[0].id;
+  saveState();
+  const hName = document.getElementById(`home-inp-name`);
+  const hCls = document.getElementById(`home-inp-class`);
+  const hint = document.getElementById(`home-name-hint`);
+  if (hName) hName.value = ``;
+  if (hCls) hCls.value = `7A`;
+  if (hint) {
+    hint.style.color = `var(--primary)`;
+    hint.textContent = `🆕 Đã sẵn sàng cho học sinh mới! Hãy nhập họ tên thật của em rồi bấm Tạo nhân vật hoặc vào chơi.`;
+  }
+  refreshHome();
+  showScreen(`scr-home`);
+  openCharModal(false);
+}
+
 function openCharModal(editExisting = false) {
   isEditMode = !!editExisting && !!appState.player;
   const avBox = document.getElementById(`avatar-picker`);
@@ -1948,8 +1973,9 @@ function openCharModal(editExisting = false) {
     if (nameInp) nameInp.value = isValidStudentName(appState.player.name) ? appState.player.name : ``;
     if (clsInp) clsInp.value = appState.player.className || `7A`;
   } else {
-    if (nameInp && hName && hName.value.trim()) nameInp.value = hName.value.trim();
-    if (clsInp && hCls && hCls.value.trim()) clsInp.value = hCls.value.trim();
+    const typedNew = (hName && (!appState.player || hName.value.trim() !== appState.player.name)) ? hName.value.trim() : ``;
+    if (nameInp) nameInp.value = typedNew;
+    if (clsInp) clsInp.value = (hCls && hCls.value.trim()) ? hCls.value.trim() : `7A`;
   }
 
   if (avBox) {
