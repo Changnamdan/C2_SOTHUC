@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Bảng Điều Khiển Giáo Viên &amp; Tự Động Đồng Bộ Kết Quả</title>
+  <title>Ôn Tập Môn Toán – Trang Học Sinh &amp; Bảng Điều Khiển Giáo Viên</title>
   <style>
     :root {
       --bg: #f4f7fb;
@@ -11,6 +11,7 @@
       --primary: #1d4ed8;
       --primary-dark: #1e40af;
       --accent: #0f766e;
+      --danger: #b91c1c;
       --text: #0f172a;
       --muted: #64748b;
       --border: #e2e8f0;
@@ -18,13 +19,15 @@
       --success-text: #065f46;
       --warn-bg: #fffbeb;
       --warn-text: #92400e;
+      --err-bg: #fef2f2;
+      --err-text: #991b1b;
     }
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       font-family: "Segoe UI", Roboto, Arial, sans-serif;
       background: var(--bg);
       color: var(--text);
-      line-height: 1.5;
+      line-height: 1.55;
       padding: 20px;
     }
     .container {
@@ -68,6 +71,11 @@
       color: #fff;
     }
     .btn-primary:hover { background: var(--primary-dark); }
+    .btn-accent {
+      background: var(--accent);
+      color: #fff;
+    }
+    .btn-accent:hover { opacity: 0.92; }
     .btn-outline {
       background: transparent;
       color: var(--text);
@@ -79,10 +87,94 @@
       background: var(--card);
       border: 1px solid var(--border);
       border-radius: 14px;
-      padding: 20px;
+      padding: 22px;
       box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
       margin-bottom: 18px;
     }
+    .student-setup {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+      padding: 16px;
+      background: #f8fafc;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+    }
+    .field label {
+      display: block;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: #334155;
+      margin-bottom: 5px;
+    }
+    input[type="text"], input[type="url"], select {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.92rem;
+      background: #fff;
+      color: var(--text);
+    }
+    input[type="url"] { min-width: 280px; flex: 1; }
+
+    .question-box {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 14px;
+      background: #ffffff;
+    }
+    .q-title {
+      font-weight: 700;
+      margin-bottom: 10px;
+      color: #0f172a;
+    }
+    .options-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 8px;
+    }
+    .option-btn {
+      text-align: left;
+      padding: 10px 13px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: var(--text);
+      font-size: 0.92rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .option-btn:hover {
+      border-color: var(--primary);
+      background: #eff6ff;
+    }
+    .option-btn.selected {
+      border-color: var(--primary);
+      background: #dbeafe;
+      font-weight: 600;
+      color: #1e3a8a;
+    }
+
+    .result-banner {
+      padding: 14px 16px;
+      border-radius: 10px;
+      margin-top: 14px;
+      font-size: 0.94rem;
+    }
+    .msg-err {
+      background: var(--err-bg);
+      color: var(--err-text);
+      border: 1px solid #fecaca;
+    }
+    .msg-ok {
+      background: var(--success-bg);
+      color: var(--success-text);
+      border: 1px solid #a7f3d0;
+    }
+
     .status-banner {
       padding: 12px 16px;
       border-radius: 10px;
@@ -111,15 +203,10 @@
       gap: 8px;
       align-items: center;
     }
-    input[type="text"], input[type="url"], select {
-      padding: 9px 12px;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      font-size: 0.9rem;
-      background: #fff;
-      color: var(--text);
+    .toolbar-right input[type="text"] {
+      width: auto;
+      min-width: 220px;
     }
-    input[type="url"] { min-width: 300px; flex: 1; }
 
     .stats-grid {
       display: grid;
@@ -165,7 +252,7 @@
       border: 1px dashed #cbd5e1;
       border-radius: 10px;
       padding: 14px;
-      margin-top: 12px;
+      margin-top: 14px;
     }
     .config-row {
       display: flex;
@@ -197,7 +284,7 @@
   <div class="container">
     <header>
       <div>
-        <h1>📘 Ôn Tập Môn Toán – Hệ Thống Theo Dõi Học Sinh</h1>
+        <h1>📘 Ôn Tập Môn Toán – Trang Học Sinh &amp; Giáo Viên</h1>
         <div class="teacher-info">Giáo viên: <strong>Trần Thị Thu Chẳng</strong> – Trường THCS Nam Đàn</div>
       </div>
       <div style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -210,21 +297,48 @@
       </div>
     </header>
 
-    <!-- Màn hình học sinh minh họa -->
+    <!-- TRANG HỌC SINH LÀM BÀI ĐẦY ĐỦ -->
     <section id="studentView" class="card">
-      <h2 style="font-size:1.1rem; margin-bottom:10px;">Giao diện làm bài của học sinh</h2>
-      <p style="color:var(--muted); font-size:0.92rem; margin-bottom:14px;">
-        Khi học sinh nộp bài, hệ thống ghi nhận kết quả và tự động đồng bộ lên Google Sheets (nếu đã cấu hình Web App URL). Bấm <strong>"Dành cho giáo viên"</strong> để tự động tải và xem danh sách học sinh.
-      </p>
-      <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
-        <input type="text" id="demoName" placeholder="Họ và tên học sinh (vd: Nguyễn Minh Anh)" />
-        <input type="text" id="demoClass" placeholder="Lớp (vd: 7A)" style="max-width:110px;" />
-        <button class="btn btn-primary" onclick="submitDemoResult()">Nộp bài thử &amp; đồng bộ</button>
+      <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px;">
+        <div>
+          <h2 style="font-size:1.15rem;">🎮 Phiếu Ôn Tập Trắc Nghiệm Dành Cho Học Sinh</h2>
+          <p style="color:var(--muted); font-size:0.9rem;">
+            Nhập họ tên, lớp, chọn đáp án từng câu rồi bấm <strong>Nộp bài</strong>.
+          </p>
+        </div>
+        <button class="btn btn-outline" onclick="resetQuiz()">🔄 Làm lại từ đầu</button>
       </div>
-      <div id="demoFeedback" style="margin-top:10px; font-size:0.88rem; color:var(--accent);"></div>
+
+      <div class="student-setup">
+        <div class="field">
+          <label for="studentName">Họ và tên học sinh *</label>
+          <input type="text" id="studentName" placeholder="Ví dụ: Nguyễn Minh Anh" />
+        </div>
+        <div class="field">
+          <label for="studentClass">Lớp *</label>
+          <input type="text" id="studentClass" placeholder="Ví dụ: 7A" />
+        </div>
+        <div class="field">
+          <label for="studentStage">Chặng / Bài ôn tập</label>
+          <select id="studentStage">
+            <option value="Ôn tập Chương I: Số hữu tỉ">Ôn tập Chương I: Số hữu tỉ</option>
+            <option value="Ôn tập Chương II: Số thực">Ôn tập Chương II: Số thực</option>
+            <option value="Vương quốc tam giác">Vương quốc tam giác</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="quizContainer"></div>
+
+      <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:8px;">
+        <button class="btn btn-primary" onclick="submitStudentQuiz()">✅ Nộp bài &amp; gửi kết quả</button>
+        <button class="btn btn-accent" onclick="openTeacherDashboard()">📊 Xem bảng điểm giáo viên</button>
+      </div>
+
+      <div id="studentMessage" class="hidden"></div>
     </section>
 
-    <!-- Màn hình dành cho giáo viên -->
+    <!-- TRANG DÀNH CHO GIÁO VIÊN -->
     <section id="teacherView" class="card hidden">
       <div class="toolbar">
         <div class="toolbar-left">
@@ -314,14 +428,147 @@
     const STORAGE_KEY_URL = "GAS_WEB_APP_URL_TOAN_THCS";
     const STORAGE_KEY_LOCAL_ROWS = "LOCAL_STUDENT_RESULTS_TOAN_THCS";
 
+    const QUESTIONS = [
+      {
+        id: 1,
+        q: "Câu 1: Số hữu tỉ nào sau đây nhỏ hơn 0?",
+        options: ["3/4", "-2/5", "0", "5/2"],
+        answer: "-2/5"
+      },
+      {
+        id: 2,
+        q: "Câu 2: Kết quả của phép tính (-1/2) + (3/4) là:",
+        options: ["1/4", "-1/4", "2/6", "5/4"],
+        answer: "1/4"
+      },
+      {
+        id: 3,
+        q: "Câu 3: Giá trị tuyệt đối của -3,5 bằng bao nhiêu?",
+        options: ["-3,5", "0", "3,5", "7"],
+        answer: "3,5"
+      },
+      {
+        id: 4,
+        q: "Câu 4: Tổng ba góc trong một tam giác bằng bao nhiêu độ?",
+        options: ["90°", "120°", "180°", "360°"],
+        answer: "180°"
+      },
+      {
+        id: 5,
+        q: "Câu 5: Kết quả của phép tính (2^3) * (2^2) là:",
+        options: ["2^5", "2^6", "4^6", "2^1"],
+        answer: "2^5"
+      }
+    ];
+
+    let selectedAnswers = {};
     let studentResults = loadLocalRows();
 
-    // Khởi tạo ô nhập URL từ localStorage nếu có
     document.addEventListener("DOMContentLoaded", () => {
       const savedUrl = localStorage.getItem(STORAGE_KEY_URL) || "";
       const urlInput = document.getElementById("gasUrlInput");
       if (urlInput && savedUrl) urlInput.value = savedUrl;
+      renderQuiz();
     });
+
+    function renderQuiz() {
+      const container = document.getElementById("quizContainer");
+      if (!container) return;
+
+      container.innerHTML = QUESTIONS.map((item) => {
+        const currentPick = selectedAnswers[item.id] || "";
+        const btns = item.options
+          .map((opt) => {
+            const activeClass = currentPick === opt ? "option-btn selected" : "option-btn";
+            return `<button type="button" class="${activeClass}" onclick="pickAnswer(${item.id}, '${escapeJs(opt)}')">${escapeHtml(opt)}</button>`;
+          })
+          .join("");
+
+        return `
+          <div class="question-box">
+            <div class="q-title">${escapeHtml(item.q)}</div>
+            <div class="options-grid">${btns}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function pickAnswer(qId, optVal) {
+      selectedAnswers[qId] = optVal;
+      renderQuiz();
+    }
+
+    function resetQuiz() {
+      selectedAnswers = {};
+      const msg = document.getElementById("studentMessage");
+      msg.className = "hidden";
+      msg.textContent = "";
+      renderQuiz();
+    }
+
+    function submitStudentQuiz() {
+      const nameEl = document.getElementById("studentName");
+      const classEl = document.getElementById("studentClass");
+      const stageEl = document.getElementById("studentStage");
+      const msgEl = document.getElementById("studentMessage");
+
+      const hoTen = (nameEl?.value || "").trim();
+      const lop = (classEl?.value || "").trim();
+      const aiDaChoi = (stageEl?.value || "Ôn tập Toán").trim();
+
+      msgEl.classList.remove("hidden");
+
+      if (!hoTen) {
+        msgEl.className = "result-banner msg-err";
+        msgEl.textContent = "⚠️ Vui lòng nhập Họ và tên học sinh trước khi nộp bài.";
+        nameEl?.focus();
+        return;
+      }
+
+      if (!lop) {
+        msgEl.className = "result-banner msg-err";
+        msgEl.textContent = "⚠️ Vui lòng nhập Lớp (ví dụ: 7A) trước khi nộp bài.";
+        classEl?.focus();
+        return;
+      }
+
+      let dung = 0;
+      for (const item of QUESTIONS) {
+        if (selectedAnswers[item.id] === item.answer) {
+          dung += 1;
+        }
+      }
+      const tong = QUESTIONS.length;
+      const thoiGian = new Date().toLocaleString("vi-VN");
+
+      const payload = {
+        hoTen,
+        lop,
+        aiDaChoi,
+        soCauDung: dung,
+        tongSoCau: tong,
+        thoiGian
+      };
+
+      const normalized = normalizeRecord(payload);
+      studentResults.unshift(normalized);
+      saveLocalRows(studentResults);
+
+      const url = getGasUrl();
+      if (url) {
+        fetch(url, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        }).catch(() => {});
+        msgEl.className = "result-banner msg-ok";
+        msgEl.textContent = `✅ ${hoTen} (Lớp ${lop}) đã nộp bài: đúng ${dung}/${tong} câu. Kết quả đã được lưu và gửi lên Google Sheets.`;
+      } else {
+        msgEl.className = "result-banner msg-ok";
+        msgEl.textContent = `✅ ${hoTen} (Lớp ${lop}) đã nộp bài: đúng ${dung}/${tong} câu. Kết quả đã lưu trên máy (chưa cấu hình URL Google Sheets).`;
+      }
+    }
 
     function getGasUrl() {
       const inputVal = (document.getElementById("gasUrlInput")?.value || "").trim();
@@ -340,7 +587,6 @@
       document.getElementById("teacherView").classList.add("hidden");
     }
 
-    // 1. TỰ ĐỘNG TẢI KẾT QUẢ NGAY KHI BẤM "DÀNH CHO GIÁO VIÊN"
     function openTeacherDashboard() {
       document.getElementById("studentView").classList.add("hidden");
       document.getElementById("teacherView").classList.remove("hidden");
@@ -348,7 +594,6 @@
       fetchTeacherResults(true);
     }
 
-    // Chuẩn hóa tên cột: bỏ dấu tiếng Việt, chuyển chữ thường, bỏ khoảng trắng/ký tự đặc biệt
     function normalizeKey(str) {
       return String(str || "")
         .normalize("NFD")
@@ -358,7 +603,6 @@
         .replace(/[^a-z0-9]/g, "");
     }
 
-    // 2. TỰ NHẬN DIỆN MỌI TÊN CỘT CHỨA TÊN HỌC SINH
     function extractStudentName(record) {
       if (!record || typeof record !== "object") return "";
 
@@ -366,7 +610,6 @@
         ? record.map((val, i) => [String(i), val])
         : Object.entries(record);
 
-      // Mức ưu tiên 1: khớp chính xác các tên cột phổ biến nhất
       const exactCandidates = [
         "hoten",
         "hovaten",
@@ -391,25 +634,23 @@
         if (found) return String(found.val).trim();
       }
 
-      // Mức ưu tiên 2: bất kỳ tên cột nào có chứa chữ "ten" hoặc "name" hoặc "hocsinh" (tránh nhầm "tenchuyenmuc"/"tenbai")
       const partialFound = normalizedMap.find((item) => {
         const strVal = String(item.val ?? "").trim();
         if (!strVal) return false;
         const k = item.normKey;
-        const isNameCol =
+        return (
           k.includes("hoten") ||
           k.includes("tenhocsinh") ||
           k.includes("studentname") ||
           k.includes("fullname") ||
           (k.includes("ten") && !k.includes("bai") && !k.includes("chuong") && !k.includes("chuyen") && !k.includes("lop") && !k.includes("nhanvat")) ||
-          (k.includes("name") && !k.includes("class") && !k.includes("stage") && !k.includes("topic"));
-        return isNameCol;
+          (k.includes("name") && !k.includes("class") && !k.includes("stage") && !k.includes("topic"))
+        );
       });
 
       return partialFound ? String(partialFound.val).trim() : "";
     }
 
-    // Nhận diện linh hoạt các trường phụ khác
     function extractFieldByKeywords(record, keywords, fallback = "") {
       if (!record || typeof record !== "object") return fallback;
       const entries = Object.entries(record).map(([k, v]) => ({
@@ -430,7 +671,7 @@
       const lop = extractFieldByKeywords(raw, ["lop", "class"], "");
       const chang = extractFieldByKeywords(raw, ["aidachoi", "stage", "bai", "chuyen", "topic"], "Bài ôn tập");
       const dung = Number(extractFieldByKeywords(raw, ["socaudung", "correct", "dung", "diem"], 0)) || 0;
-      const tong = Number(extractFieldByKeywords(raw, ["tongsocau", "total", "tong"], 10)) || 10;
+      const tong = Number(extractFieldByKeywords(raw, ["tongsocau", "total", "tong"], QUESTIONS.length)) || QUESTIONS.length;
       const thoiGian = extractFieldByKeywords(raw, ["thoigian", "timestamp", "time", "ngay", "date"], "");
 
       return {
@@ -477,8 +718,7 @@
           ? json.data
           : [];
 
-        const parsed = rawRows.map(normalizeRecord);
-        studentResults = parsed;
+        studentResults = rawRows.map(normalizeRecord);
         saveLocalRows(studentResults);
 
         banner.className = "status-banner status-ok";
@@ -535,37 +775,6 @@
         .join("");
     }
 
-    function submitDemoResult() {
-      const hoTen = (document.getElementById("demoName")?.value || "").trim() || "Trần Văn Nam";
-      const lop = (document.getElementById("demoClass")?.value || "").trim() || "7A";
-      const payload = {
-        hoTen,
-        lop,
-        aiDaChoi: "Ôn tập Chương II",
-        soCauDung: 8,
-        tongSoCau: 10,
-        thoiGian: new Date().toLocaleString("vi-VN")
-      };
-
-      const normalized = normalizeRecord(payload);
-      studentResults.unshift(normalized);
-      saveLocalRows(studentResults);
-
-      const url = getGasUrl();
-      const fb = document.getElementById("demoFeedback");
-      if (url) {
-        fetch(url, {
-          method: "POST",
-          mode: "no-cors",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload)
-        }).catch(() => {});
-        fb.textContent = `Đã lưu kết quả của "${hoTen}" và gửi lên Google Sheets.`;
-      } else {
-        fb.textContent = `Đã lưu kết quả của "${hoTen}" vào bộ nhớ tạm (chưa nhập URL Web App).`;
-      }
-    }
-
     function loadLocalRows() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY_LOCAL_ROWS);
@@ -587,6 +796,10 @@
         .replace(/</g, "&lt;")
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;");
+    }
+
+    function escapeJs(str) {
+      return String(str).replace(/\/g, "\\").replace(/'/g, "\'");
     }
   </script>
 </body>
