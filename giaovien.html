@@ -50,39 +50,35 @@ const $=s=>document.querySelector(s),esc=t=>String(t==null?'':t).replace(/[&<>"]
 const ld=(k,d)=>{try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}};
 const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 const url=()=>ld('gv_url_sothuc','')||GAS_URL,fm=n=>String(Math.round((+n||0)*10)/10).replace('.',',');
-let DATA=[],RAW_COUNT=0,RAW_KEYS=[],CF='',NQ='',CLS=[],TT='',ST='',N0=null,AUTO=ld('gv_auto',true),timer=null,BUSY=false,ND=5;
+let DATA=[],RAW_COUNT=0,SKIPPED_UNNAMED=0,HIDE_UNNAMED=ld('gv_hide_unnamed',true),CF='',NQ='',CLS=[],TT='',ST='',N0=null,AUTO=ld('gv_auto',true),timer=null,BUSY=false,ND=5;
 const DN=()=>ND==4?DN4:DN5,TIP=()=>ND==4?TIP4:TIP5,DS=()=>Array.from({length:ND},(_,i)=>i+1);
 
 function normKey(k){
   return String(k||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase().replace(/[^a-z0-9]/g,'');
 }
 
-function isGenericName(val){
+function isInvalidStudentName(val){
   const nk=normKey(val);
-  return !nk || nk==='hocsinh' || nk==='hs' || nk==='student' || nk==='chaghiten' || nk==='chuaghiten';
+  return !nk || nk==='hocsinh' || nk==='hs' || nk==='student' || nk==='hiepsi' || nk==='chaghiten' || nk==='chuaghiten';
 }
 
 function extractNameDeep(obj){
   if(!obj || typeof obj!=='object')return '';
   const entries=Array.isArray(obj)?obj.map((v,i)=>[String(i),v]):Object.entries(obj);
-
-  const exactKeys=[
-    'hoten','hovaten','tenhocsinh','tenhs','hocsinh','studentname','student','fullname','name'
-  ];
+  const exactKeys=['hoten','hovaten','tenhocsinh','tenhs','hocsinh','studentname','student','fullname','name'];
   for(const k of exactKeys){
     for(const [rawK,val] of entries){
       if(normKey(rawK)===k && val!=null){
         const s=String(val).trim();
-        if(s && !isGenericName(s))return s;
+        if(s && !isInvalidStudentName(s))return s;
       }
     }
   }
-
   for(const [rawK,val] of entries){
     if(val==null)continue;
     const nk=normKey(rawK);
     const s=String(val).trim();
-    if(!s || isGenericName(s))continue;
+    if(!s || isInvalidStudentName(s))continue;
     const isNameKey=(
       nk.includes('hoten') ||
       nk.includes('tenhocsinh') ||
@@ -93,7 +89,6 @@ function extractNameDeep(obj){
     );
     if(isNameKey)return s;
   }
-
   for(const [,val] of entries){
     if(val && typeof val==='object'){
       const nested=extractNameDeep(val);
@@ -113,16 +108,12 @@ function extractFieldDeep(obj, candidates, fallback=''){
   const entries=Array.isArray(obj)?obj.map((v,i)=>[String(i),v]):Object.entries(obj);
   for(const cand of candidates){
     for(const [rawK,val] of entries){
-      if(normKey(rawK)===cand && val!=null && String(val).trim()!==''){
-        return String(val).trim();
-      }
+      if(normKey(rawK)===cand && val!=null && String(val).trim()!=='')return String(val).trim();
     }
   }
   for(const cand of candidates){
     for(const [rawK,val] of entries){
-      if(normKey(rawK).includes(cand) && val!=null && String(val).trim()!==''){
-        return String(val).trim();
-      }
+      if(normKey(rawK).includes(cand) && val!=null && String(val).trim()!=='')return String(val).trim();
     }
   }
   return fallback;
@@ -145,63 +136,38 @@ function parseStageNum(aiStr){
 
 function normalizeAndGroup(rawList){
   const arr=Array.isArray(rawList)?rawList:[];
-  const keySet=new Set();
-  arr.forEach(r=>{
-    if(r && typeof r==='object' && !Array.isArray(r)){
-      Object.keys(r).forEach(k=>keySet.add(k));
-    }
-  });
-  RAW_KEYS=[...keySet];
-
   const map={};
+  SKIPPED_UNNAMED=0;
+
   arr.forEach((r, rowIdx)=>{
     if(!r || typeof r!=='object')return;
-
-    let rec=r;
-    if(Array.isArray(r)){
-      rec={
-        timestamp: r[0],
-        hoTen: r[1],
-        lop: r[2],
-        lopNhanVat: r[3],
-        aiDaChoi: r[4],
-        doKho: r[5],
-        soCauDung: r[6],
-        tongSoCau: r[7],
-        cacDangBaiLamSai: r[8]
-      };
-    }
+    let rec=Array.isArray(r)?{
+      timestamp:r[0],hoTen:r[1],lop:r[2],lopNhanVat:r[3],aiDaChoi:r[4],
+      doKho:r[5],soCauDung:r[6],tongSoCau:r[7],cacDangBaiLamSai:r[8]
+    }:r;
 
     const extractedName=extractNameDeep(rec);
     const cls=extractFieldDeep(rec, ['lop','class','className','cls'], '7A') || '7A';
     const ts=extractFieldDeep(rec, ['timestamp','thoigian','thoiGian','time','ngay'], '');
 
-    // Nếu trên Sheet chỉ lưu chữ "Học sinh" hoặc để trống tên thì hiển thị rõ để phân biệt từng lượt/lớp
-    const isMissingName=!extractedName;
-    const name=extractedName || ('Học sinh (Chưa nhập tên - #'+(rowIdx+1)+')');
+    if(!extractedName){
+      SKIPPED_UNNAMED+=1;
+      if(HIDE_UNNAMED)return;
+    }
 
+    const isMissingName=!extractedName;
+    const name=extractedName || ('— (Lớp '+cls+' · Lượt #'+(rowIdx+1)+')');
     const key=isMissingName
-      ? ('__missing__'+rowIdx+'__'+cls.toLowerCase())
+      ? ('__unnamed__'+rowIdx+'__'+cls.toLowerCase())
       : (name.toLowerCase()+'__'+cls.toLowerCase());
 
     if(!map[key]){
       map[key]={
-        name,
-        isMissingName,
-        cls,
+        name,isMissingName,cls,
         role:extractFieldDeep(rec, ['lopnhanvat','nhanvat','role','avatar'], ''),
-        stageBest:{},
-        stageStars:{},
-        attempts:0,
-        lastTime:'',
-        lastLevel:'',
+        stageBest:{},stageStars:{},attempts:0,lastTime:'',lastLevel:'',
         st:{1:{t:0,r:0},2:{t:0,r:0},3:{t:0,r:0},4:{t:0,r:0},5:{t:0,r:0}},
-        nd:5,
-        directScore:null,
-        directStages:0,
-        directAll:false,
-        directStars:null,
-        directLevel:null
+        nd:5,directScore:null,directStages:0,directAll:false,directStars:null,directLevel:null
       };
     }
 
@@ -231,9 +197,7 @@ function normalizeAndGroup(rawList){
     }
 
     let chiTiet=rec.chiTietDangBai;
-    if(typeof chiTiet==='string'){
-      try{chiTiet=JSON.parse(chiTiet)}catch(e){chiTiet=null}
-    }
+    if(typeof chiTiet==='string'){try{chiTiet=JSON.parse(chiTiet)}catch(e){chiTiet=null}}
     if(Array.isArray(chiTiet) && chiTiet.length){
       chiTiet.forEach(item=>{
         const idx=mapTopicNameToIdx(item.dangBai||item.topic||'');
@@ -260,9 +224,7 @@ function normalizeAndGroup(rawList){
       if(wrongStr && wrongStr!=='Không có'){
         wrongStr.split(',').forEach(part=>{
           const idx=mapTopicNameToIdx(part);
-          if(idx>=1 && idx<=5){
-            g.st[idx].t+=1;
-          }
+          if(idx>=1 && idx<=5)g.st[idx].t+=1;
         });
       }
     }
@@ -283,42 +245,21 @@ function normalizeAndGroup(rawList){
     const passedStages=stageKeys.filter(k=>g.stageBest[k]>=6).length;
     const stages=Math.max(passedStages,g.directStages);
     const all=g.directAll || stages>=4;
-
     const sumBest4=stageKeys.reduce((s,k)=>s+(g.stageBest[k]||0),0);
     const c40=stageKeys.length?Math.min(40,sumBest4):null;
-
-    let score=0;
-    if(g.directScore!=null){
-      score=g.directScore;
-    }else if(c40!=null){
-      score=Math.round((c40/40)*10*10)/10;
-    }
-
+    let score=g.directScore!=null?g.directScore:(c40!=null?Math.round((c40/40)*10*10)/10:0);
     const sumStars=stageKeys.reduce((s,k)=>s+(g.stageStars[k]||0),0);
     const stars=Math.max(sumStars,g.directStars||0);
     const totalCorrectAll=sumBest4+(g.extraCorrect||0);
     const level=g.directLevel||(1+Math.floor(totalCorrectAll/7));
-
     return {
-      name:g.name,
-      isMissingName:g.isMissingName,
-      cls:g.cls,
-      role:g.role,
-      attempts:g.attempts,
-      stages,
-      all,
-      c40,
-      stars,
-      level,
-      score,
-      lastTime:g.lastTime,
-      lastLevel:g.lastLevel,
-      st:g.st,
-      nd:5
+      name:g.name,isMissingName:g.isMissingName,cls:g.cls,role:g.role,attempts:g.attempts,
+      stages,all,c40,stars,level,score,lastTime:g.lastTime,lastLevel:g.lastLevel,st:g.st,nd:5
     };
   });
 }
 
+let LAST_RAW=[];
 async function load(){
   const u=url();
   if(!u){ST='Hãy nhập đường dẫn Web App ở phần Cài đặt bên dưới.';return render()}
@@ -333,9 +274,9 @@ async function load(){
     if(a&&a.error){
       ST='⚠ '+a.error;N0=null;
     }else{
-      const rawArr=Array.isArray(a)?a:(a.data||a.records||a.rows||[]);
-      RAW_COUNT=rawArr.length;
-      DATA=normalizeAndGroup(rawArr);
+      LAST_RAW=Array.isArray(a)?a:(a.data||a.records||a.rows||[]);
+      RAW_COUNT=LAST_RAW.length;
+      DATA=normalizeAndGroup(LAST_RAW);
       N0=DATA.length;
       TT=new Date().toLocaleTimeString('vi-VN');
       ST='';
@@ -345,6 +286,13 @@ async function load(){
     N0=null;
   }
   BUSY=false;render();
+}
+
+function toggleHideUnnamed(v){
+  HIDE_UNNAMED=v;
+  sv('gv_hide_unnamed',v);
+  DATA=normalizeAndGroup(LAST_RAW);
+  render();
 }
 
 function setAuto(v){AUTO=v;sv('gv_auto',v);clearInterval(timer);if(v)timer=setInterval(()=>{if(!document.hidden&&document.activeElement.tagName!='INPUT')load()},60000)}
@@ -357,20 +305,12 @@ async function sendTest(){
   const u=url();
   if(!u){ST='⚠ Chưa có đường dẫn Web App.';return render()}
   const p={
-    action:'submit',
-    hoTen:'Nguyễn Minh Anh',
-    lop:'7A',
-    lopNhanVat:'🦊 Chiến binh',
-    aiDaChoi:'Ải 1: Thung lũng Thập Phân',
-    doKho:'Dễ',
-    soCauDung:8,
-    tongSoCau:10,
+    action:'submit',hoTen:'Nguyễn Minh Anh',lop:'7A',lopNhanVat:'🦊 Chiến binh',
+    aiDaChoi:'Ải 1: Thung lũng Thập Phân',doKho:'Dễ',soCauDung:8,tongSoCau:10,
     cacDangBaiLamSai:'Số thập phân & làm tròn',
     chiTietDangBai:[{dangBai:'Số thập phân & làm tròn',daLam:10,lamSai:2}]
   };
-  try{
-    await fetch(u,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(p)});
-  }catch(e){}
+  try{await fetch(u,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(p)})}catch(e){}
   ST='Đã gửi bản ghi thử (Nguyễn Minh Anh - 7A), đang tải lại…';render();setTimeout(load,3500);
 }
 
@@ -396,16 +336,11 @@ function render(){
   const avgAll=pl?fl.reduce((s,r)=>s+r.score,0)/pl:0;
   const ord=D.slice().sort((a,b)=>rt(fl,b)-rt(fl,a));
   const best=fl.slice().sort((a,b)=>b.score-a.score||b.stars-a.stars)[0];
-  const missingNameCount=fl.filter(r=>r.isMissingName).length;
 
   let body='';
   if(!A.length){
-    body=`<div class="warn"><b>${N0===0?'Đã kết nối thành công tới Google Sheet của trò chơi Vương Quốc Số Thực nhưng chưa có dữ liệu học sinh nào.':'Chưa có dữ liệu để hiển thị.'}</b><ul><li>Đường dẫn Web App hiện tại đã được đồng bộ sẵn với file <code>index_3.html</code> (<code>...AKfycbzMXW6...</code>).</li><li>Học sinh sẽ tự động gửi kết quả về đây ngay sau khi <b>hoàn thành một ải</b> hoặc <b>giải lại bài trong Kho ôn</b>.</li><li>Thầy/cô có thể bấm <b>“🧪 Gửi bản ghi thử”</b> bên dưới để kiểm tra đường truyền ngay lập tức.</li></ul><div class="row"><button class="btn" onclick="sendTest()">🧪 Gửi bản ghi thử</button><button class="btn o" onclick="openTest()">🔗 Mở thử kết nối</button></div></div>`;
+    body=`<div class="warn"><b>${RAW_COUNT>0 && SKIPPED_UNNAMED>0 ? 'Hiện tại Google Sheet mới chỉ có '+SKIPPED_UNNAMED+' lượt nộp cũ chưa có tên học sinh (đã được ẩn tự động).' : (N0===0?'Đã kết nối thành công tới Google Sheet của trò chơi Vương Quốc Số Thực nhưng chưa có dữ liệu học sinh nào.':'Chưa có dữ liệu để hiển thị.')}</b><ul><li>Khi học sinh chơi bằng file <b>index_v4.html</b>, các em sẽ nhập họ tên thật ngay màn hình đầu và kết quả sẽ hiển thị đầy đủ tại đây.</li><li>Thầy/cô có thể bấm <b>“🧪 Gửi bản ghi thử”</b> bên dưới để kiểm tra hiển thị ngay lập tức.</li></ul><div class="row"><button class="btn" onclick="sendTest()">🧪 Gửi bản ghi thử</button><button class="btn o" onclick="openTest()">🔗 Mở thử kết nối</button></div></div>`;
   }else{
-    const missingWarn=missingNameCount>0
-      ? `<div class="warn"><b>Vì sao đang hiện "Học sinh (Chưa nhập tên...)"?</b><ul><li>Trong dữ liệu từ Google Sheet của các lượt nộp trước (ví dụ 7A, 7B, 7D, THU), cột tên đang ghi sẵn chữ mặc định <b>"Học sinh"</b> hoặc để trống do học sinh chưa nhập họ tên thật lúc tạo nhân vật/làm bài.</li><li>Ngoài ra, hãy đảm bảo thầy/cô đã cập nhật file <code>giaovien_lay_v4.html</code> lên link trang giáo viên (<code>changnamdan.github.io/C2_SOTHUC/giaovien</code>) để áp dụng bản sửa mới nhất.${RAW_KEYS.length?`<br><span class="mut">Các cột nhận được từ Sheet: <code>${esc(RAW_KEYS.join(', '))}</code></span>`:''}</li></ul></div>`
-      : ``;
-
     const cards=`<div class="tc">
       <div class="sc"><span class="sn">${pl}${sz?'<small>/'+sz+'</small>':''}</span> em<div class="mut">đã tham gia${sz?` (${Math.round(pl/sz*100)}% ${cl.length} lớp)`:' · nhập sĩ số bên dưới'}</div></div>
       <div class="sc"><span class="sn">${fin.length}</span> em<div class="mut">đã vượt qua cả 4/4 ải</div></div>
@@ -415,7 +350,7 @@ function render(){
     </div>`;
 
     const bands=[['Tốt (≥ 8)','t1',r=>r.score>=8],['Khá (6,5 – <8)','t2',r=>r.score>=6.5&&r.score<8],['Đạt (5 – <6,5)','t3',r=>r.score>=5&&r.score<6.5],['Chưa đạt (<5)','t4',r=>r.score<5]];
-    const dist=`<div class="row" style="margin:6px 0">${bands.map(([n,c,f])=>`<span class="tag ${c}">${n}: ${fl.filter(f).length} em</span>`).join('')}<span class="mut">(tính trên tổng số học sinh đã tham gia)</span></div>`;
+    const dist=`<div class="row" style="margin:6px 0">${bands.map(([n,c,f])=>`<span class="tag ${c}">${n}: ${fl.filter(f).length} em</span>`).join('')}<span class="mut">(tính trên danh sách học sinh có tên hợp lệ)</span></div>`;
 
     const cc=`<div class="tc">${cl.map(c=>{
       const s=A.filter(r=>r.cls==c),f=s.filter(r=>r.all),a=s.length?s.reduce((t,r)=>t+r.score,0)/s.length:0,z=+SZ[c]||0,q=s.reduce((t,r)=>t+nq(r),0),i=CLS.indexOf(c);
@@ -431,7 +366,7 @@ function render(){
           const k=rank(r.score);
           return `<tr>
             <td>${i+1}</td>
-            <td><b style="${r.isMissingName?'color:var(--err,#d6453d)':''}">${esc(r.name)}</b>${r.all?' 🏆':''}<div class="mut">${r.attempts} lượt nộp${r.lastTime?' · '+esc(r.lastTime):''}</div></td>
+            <td><b>${esc(r.name)}</b>${r.all?' 🏆':''}<div class="mut">${r.attempts} lượt nộp${r.lastTime?' · '+esc(r.lastTime):''}</div></td>
             <td>${esc(r.cls)}</td>
             <td>${r.role?`<span class="sub-badge">${esc(r.role)}</span>`:'—'}</td>
             <td>${r.stages}/4</td>
@@ -450,11 +385,11 @@ function render(){
 
     const weak=`<div class="card wrap"><table><tr><th>HỌC SINH</th><th>ĐIỂM /10</th><th>SAO</th><th>DẠNG YẾU NHẤT CẦN ÔN</th></tr>${rows.map(r=>`<tr><td><b>${esc(r.name)}</b> (${esc(r.cls)})</td><td><b>${fm(r.score)}</b>/10</td><td>${r.stars} ⭐</td><td>${weakest(r)}</td></tr>`).join('')}</table></div>`;
 
-    body=`${missingWarn}${cards}${dist}${cc}<h2>Bảng điểm và xếp hạng</h2>${tbl}<h2>Tỉ lệ làm sai theo 5 dạng kiến thức Chương II</h2>${chart}<h2>Dạng cả lớp sai nhiều nhất & Học sinh cần hỗ trợ</h2>${sup}<h2>Dạng yếu nhất từng học sinh</h2>${weak}`;
+    body=`${cards}${dist}${cc}<h2>Bảng điểm và xếp hạng</h2>${tbl}<h2>Tỉ lệ làm sai theo 5 dạng kiến thức Chương II</h2>${chart}<h2>Dạng cả lớp sai nhiều nhất & Học sinh cần hỗ trợ</h2>${sup}<h2>Dạng yếu nhất từng học sinh</h2>${weak}`;
   }
 
   $('#app').innerHTML=`<div class="row sp"><h1>👩‍🏫 Trang giáo viên · Vương Quốc Số Thực (Toán 7)</h1><div class="row">Lớp: <select onchange="CF=this.value;render()"><option value="">Tất cả</option>${CLS.map(c=>`<option ${c==CF?'selected':''}>${esc(c)}</option>`).join('')}</select><button class="btn" onclick="load()">⬇ Tải kết quả</button><button class="btn o" onclick="csv()">Xuất CSV (Excel)</button></div></div>
-  <div class="mut">Giáo viên: <b>Trần Thị Thu Chẳng</b> – Trường THCS Nam Đàn · ${ST?`<span class="${ST[0]=='⚠'?'err':''}">${esc(ST)}</span>`:TT?'Cập nhật lúc '+TT+' · '+A.length+' học sinh ('+RAW_COUNT+' lượt nộp)':''} · <label><input type="checkbox" ${AUTO?'checked':''} onchange="setAuto(this.checked)"> tự làm mới mỗi 60 giây</label></div>
+  <div class="mut">Giáo viên: <b>Trần Thị Thu Chẳng</b> – Trường THCS Nam Đàn · ${ST?`<span class="${ST[0]=='⚠'?'err':''}">${esc(ST)}</span>`:TT?'Cập nhật lúc '+TT+' · '+A.length+' học sinh':''} · <label><input type="checkbox" ${AUTO?'checked':''} onchange="setAuto(this.checked)"> tự làm mới mỗi 60 giây</label> · <label><input type="checkbox" ${HIDE_UNNAMED?'checked':''} onchange="toggleHideUnnamed(this.checked)"> ẩn lượt cũ chưa có tên (${SKIPPED_UNNAMED})</label></div>
   ${body}
   <details ${url()?'':'open'}><summary><b>Cài đặt kết nối Google Apps Script</b></summary><div class="card"><p class="mut">Đường dẫn Web App mặc định đã được liên kết sẵn với trò chơi <b>Vương Quốc Số Thực</b>. Nếu đổi file Apps Script mới, dán URL vào ô dưới rồi bấm <b>Lưu và tải</b>.</p><div class="row"><input id="gu" style="flex:1;min-width:240px" placeholder="https://script.google.com/macros/s/.../exec" value="${esc(url())}"><input id="gp" type="password" placeholder="Mật khẩu (nếu có)" value="${esc(ld('gv_pw',''))}"><button class="btn" onclick="saveCfg()">Lưu và tải</button></div><div class="row" style="margin-top:8px"><button class="btn o" onclick="sendTest()">🧪 Gửi bản ghi thử</button><button class="btn o" onclick="openTest()">🔗 Mở thử kết nối</button></div></div></details>`;
 }

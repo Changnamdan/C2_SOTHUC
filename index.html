@@ -1020,10 +1020,23 @@ button, input, select, textarea { font-family: inherit; }
           <div class="land-mini"><span>🧭</span>Ải 3<br>Trục số ℝ</div>
           <div class="land-mini"><span>⛰️</span>Ải 4<br>Tuyệt đối</div>
         </div>
+        <div id="quick-student-box" style="text-align:left; background:var(--surface-container-low); border:2px solid var(--outline-variant); border-radius:var(--rounded-md); padding:10px 12px; display:grid; gap:8px;">
+          <div style="display:grid; grid-template-columns:1fr 92px; gap:8px;">
+            <div>
+              <label class="field-label" for="home-inp-name" style="font-size:0.78rem; margin-bottom:2px;">Họ và tên học sinh *</label>
+              <input id="home-inp-name" class="input-pill" type="text" placeholder="Nhập họ và tên..." style="padding:8px 10px; font-size:0.9rem;" oninput="syncQuickStudentInput()">
+            </div>
+            <div>
+              <label class="field-label" for="home-inp-class" style="font-size:0.78rem; margin-bottom:2px;">Lớp *</label>
+              <input id="home-inp-class" class="input-pill" type="text" placeholder="7A" style="padding:8px 10px; font-size:0.9rem;" oninput="syncQuickStudentInput()">
+            </div>
+          </div>
+          <div id="home-name-hint" style="font-size:0.78rem; color:var(--on-surface-variant);">Nhập họ tên để tự động lưu và đồng bộ điểm cho giáo viên.</div>
+        </div>
         <button id="btn-continue" class="btn btn-primary btn-full" style="display:none;" onclick="continueGame()">
-          ▶ Chơi tiếp: <span id="cont-label">Học sinh</span>
+          ▶ Vào chơi: <span id="cont-label"></span>
         </button>
-        <button class="btn btn-secondary btn-full" onclick="openCharModal()">✨ Tạo nhân vật mới</button>
+        <button class="btn btn-secondary btn-full" onclick="openCharModal()">✨ Tạo / Đổi nhân vật</button>
         <div class="row-actions">
           <button id="btn-sfx" class="btn btn-outline btn-sm" onclick="toggleSfx()">🔊 Âm thanh: Bật</button>
           <button id="btn-bgm" class="btn btn-outline btn-sm" onclick="toggleBgm()">🎵 Nhạc nền: Tắt</button>
@@ -1039,7 +1052,7 @@ button, input, select, textarea { font-family: inherit; }
       <div class="hud-left">
         <div class="avatar-badge" id="hud-avatar">🦊</div>
         <div class="hud-meta">
-          <div class="hud-name"><span id="hud-name">Hiệp sĩ</span> • <span id="hud-class">7A</span></div>
+          <div class="hud-name"><span id="hud-name"></span> • <span id="hud-class"></span></div>
           <div class="hud-sub"><span id="hud-role">Chiến binh</span> • Cấp <span id="hud-lvl">1</span></div>
           <div class="xp-track"><div class="xp-fill" id="hud-xp-fill"></div></div>
         </div>
@@ -1114,6 +1127,9 @@ button, input, select, textarea { font-family: inherit; }
       <div class="card">
         <h2 style="margin:0 0 8px; font-size:var(--headline-size);">👤 Hồ Sơ Chiến Binh</h2>
         <div id="profile-summary" style="font-size:0.95rem; line-height:1.6;"></div>
+        <div style="margin-top:10px; display:flex; gap:8px; flex-wrap:wrap;">
+          <button class="btn btn-secondary btn-sm" onclick="openCharModal(true)">✏️ Sửa họ tên / lớp</button>
+        </div>
       </div>
       <div class="card card-sky">
         <strong>📡 Đồng bộ tự động Google Sheets</strong>
@@ -1837,15 +1853,76 @@ function hasCompletedAllStages(p) {
   return [1, 2, 3, 4].every(id => (p.stars[id] || 0) >= 1);
 }
 
-function refreshHome() {
+function isValidStudentName(raw) {
+  const s = String(raw || ``).trim();
+  if (s.length < 2) return false;
+  const norm = s.normalize(`NFD`).replace(/[̀-ͯ]/g, ``).replace(/đ/gi, `d`).toLowerCase().replace(/[^a-z0-9]/g, ``);
+  return norm !== `` && norm !== `hocsinh` && norm !== `hs` && norm !== `student` && norm !== `hiepsi`;
+}
+
+function syncQuickStudentInput() {
+  const hName = document.getElementById(`home-inp-name`);
+  const hCls = document.getElementById(`home-inp-class`);
+  const hint = document.getElementById(`home-name-hint`);
+  const rawName = hName ? hName.value.trim() : ``;
+  const rawCls = (hCls ? hCls.value.trim() : ``) || (appState.player && appState.player.className) || `7A`;
+  if (!isValidStudentName(rawName)) {
+    if (hint) {
+      hint.style.color = `var(--error)`;
+      hint.textContent = `⚠️ Hãy nhập đầy đủ họ và tên thật của em (không để trống hoặc ghi "Học sinh").`;
+    }
+    return;
+  }
+  if (!appState.player) {
+    const inv = { hint: 2, fifty: 2, skip: 1, heal: 1 };
+    appState.player = {
+      name: rawName, className: rawCls, avatar: selAvatar, role: selRole,
+      level: 1, xp: 0, gold: 50, hearts: 5,
+      unlockedStage: 1, stars: { 1:0, 2:0, 3:0, 4:0 },
+      correctCount: 0, wrongBag: [], topicWrong: [0,0,0,0,0], topicTotal: [0,0,0,0,0],
+      lastSync: ``, inv
+    };
+  } else {
+    appState.player.name = rawName;
+    appState.player.className = rawCls;
+  }
+  saveState();
+  if (hint) {
+    hint.style.color = `var(--primary)`;
+    hint.textContent = `✅ Đã lưu tự động: ${appState.player.name} — Lớp ${appState.player.className}`;
+  }
   const btn = document.getElementById(`btn-continue`);
   const lbl = document.getElementById(`cont-label`);
-  if (appState.player && !hasCompletedAllStages(appState.player) && btn && lbl) {
+  if (btn && lbl) {
     btn.style.display = `inline-flex`;
     const passedCount = [1, 2, 3, 4].filter(id => (appState.player.stars[id] || 0) >= 1).length;
     lbl.textContent = `${appState.player.avatar} ${appState.player.name} (${appState.player.className}) — Đã qua ${passedCount}/4 ải`;
-  } else if (btn) {
-    btn.style.display = `none`;
+  }
+}
+
+function refreshHome() {
+  const btn = document.getElementById(`btn-continue`);
+  const lbl = document.getElementById(`cont-label`);
+  const hName = document.getElementById(`home-inp-name`);
+  const hCls = document.getElementById(`home-inp-class`);
+  const hint = document.getElementById(`home-name-hint`);
+
+  if (appState.player && isValidStudentName(appState.player.name)) {
+    if (hName) hName.value = appState.player.name;
+    if (hCls) hCls.value = appState.player.className || `7A`;
+    if (hint) {
+      hint.style.color = `var(--primary)`;
+      hint.textContent = `✅ Đã nhận diện học sinh: ${appState.player.name} — Lớp ${appState.player.className}`;
+    }
+    if (btn && lbl) {
+      btn.style.display = `inline-flex`;
+      const passedCount = [1, 2, 3, 4].filter(id => (appState.player.stars[id] || 0) >= 1).length;
+      lbl.textContent = `${appState.player.avatar} ${appState.player.name} (${appState.player.className}) — Đã qua ${passedCount}/4 ải`;
+    }
+  } else {
+    if (hName && appState.player && !isValidStudentName(appState.player.name)) hName.value = ``;
+    if (hCls && !hCls.value) hCls.value = (appState.player && appState.player.className) || `7A`;
+    if (btn) btn.style.display = `none`;
   }
   const sfxBtn = document.getElementById(`btn-sfx`);
   const bgmBtn = document.getElementById(`btn-bgm`);
@@ -1853,11 +1930,28 @@ function refreshHome() {
   if (bgmBtn) bgmBtn.textContent = appState.settings.bgm ? `🎵 Nhạc nền: Bật` : `🎵 Nhạc nền: Tắt`;
 }
 
-function openCharModal() {
+let isEditMode = false;
+function openCharModal(editExisting = false) {
+  isEditMode = !!editExisting && !!appState.player;
   const avBox = document.getElementById(`avatar-picker`);
   const clBox = document.getElementById(`class-picker`);
+  const nameInp = document.getElementById(`inp-name`);
+  const clsInp = document.getElementById(`inp-class`);
+  const hName = document.getElementById(`home-inp-name`);
+  const hCls = document.getElementById(`home-inp-class`);
   const err = document.getElementById(`char-err`);
   if (err) err.textContent = ``;
+
+  if (isEditMode && appState.player) {
+    selAvatar = appState.player.avatar || selAvatar;
+    selRole = appState.player.role || selRole;
+    if (nameInp) nameInp.value = isValidStudentName(appState.player.name) ? appState.player.name : ``;
+    if (clsInp) clsInp.value = appState.player.className || `7A`;
+  } else {
+    if (nameInp && hName && hName.value.trim()) nameInp.value = hName.value.trim();
+    if (clsInp && hCls && hCls.value.trim()) clsInp.value = hCls.value.trim();
+  }
+
   if (avBox) {
     avBox.innerHTML = AVATARS.map(a =>
       `<button type="button" class="av-btn ${a === selAvatar ? `selected` : ``}" onclick="pickAvatar('${a}')">${a}</button>`
@@ -1870,15 +1964,16 @@ function openCharModal() {
   }
   const m = document.getElementById(`modal-char`);
   if (m) m.classList.add(`open`);
+  if (nameInp && !nameInp.value.trim()) setTimeout(() => nameInp.focus(), 50);
 }
 
 function pickAvatar(a) {
   selAvatar = a;
-  openCharModal();
+  openCharModal(isEditMode);
 }
 function pickRole(r) {
   selRole = r;
-  openCharModal();
+  openCharModal(isEditMode);
 }
 function closeModal(id) {
   const m = document.getElementById(id);
@@ -1890,29 +1985,52 @@ function createCharacter() {
   const clsInp = document.getElementById(`inp-class`);
   const err = document.getElementById(`char-err`);
   const name = nameInp ? nameInp.value.trim() : ``;
-  const className = (clsInp ? clsInp.value.trim() : `7A`) || `7A`;
-  if (name.length < 2) {
-    if (err) err.textContent = `Vui lòng nhập họ tên đầy đủ (ít nhất 2 ký tự).`;
+  const className = (clsInp ? clsInp.value.trim() : ``) || ``;
+  if (!isValidStudentName(name)) {
+    if (err) err.textContent = `Vui lòng nhập họ và tên thật của em (ít nhất 2 ký tự, không ghi "Học sinh").`;
+    if (nameInp) nameInp.focus();
     return;
   }
-  const inv = { hint: 2, fifty: 2, skip: 1, heal: 1 };
-  if (selRole === `mage`) inv.hint += 2;
-  if (selRole === `smith`) inv.fifty += 2;
+  if (!className) {
+    if (err) err.textContent = `Vui lòng nhập lớp của em (ví dụ: 7A).`;
+    if (clsInp) clsInp.focus();
+    return;
+  }
 
-  appState.player = {
-    name, className, avatar: selAvatar, role: selRole,
-    level: 1, xp: 0, gold: 50, hearts: 5,
-    unlockedStage: 1, stars: { 1:0, 2:0, 3:0, 4:0 },
-    correctCount: 0, wrongBag: [], topicWrong: [0,0,0,0,0], topicTotal: [0,0,0,0,0],
-    lastSync: ``, inv
-  };
+  if (isEditMode && appState.player) {
+    appState.player.name = name;
+    appState.player.className = className;
+    appState.player.avatar = selAvatar;
+    appState.player.role = selRole;
+  } else {
+    const inv = { hint: 2, fifty: 2, skip: 1, heal: 1 };
+    if (selRole === `mage`) inv.hint += 2;
+    if (selRole === `smith`) inv.fifty += 2;
+
+    appState.player = {
+      name, className, avatar: selAvatar, role: selRole,
+      level: 1, xp: 0, gold: 50, hearts: 5,
+      unlockedStage: 1, stars: { 1:0, 2:0, 3:0, 4:0 },
+      correctCount: 0, wrongBag: [], topicWrong: [0,0,0,0,0], topicTotal: [0,0,0,0,0],
+      lastSync: ``, inv
+    };
+  }
+  isEditMode = false;
   saveState();
+  refreshHome();
   closeModal(`modal-char`);
   enterMain();
 }
 
 function continueGame() {
-  if (!appState.player) return openCharModal();
+  const hName = document.getElementById(`home-inp-name`);
+  const hCls = document.getElementById(`home-inp-class`);
+  if (hName && hName.value.trim()) {
+    syncQuickStudentInput();
+  }
+  if (!appState.player || !isValidStudentName(appState.player.name)) {
+    return openCharModal(false);
+  }
   enterMain();
 }
 
@@ -2527,6 +2645,17 @@ function finishStageReturn() {
 async function autoSyncToTeacher(isAll4Completed = false) {
   const p = appState.player;
   if (!p) return;
+  if (!isValidStudentName(p.name)) {
+    const entered = window.prompt(`Nhập họ và tên thật của em để gửi điểm cho giáo viên:`, ``);
+    if (entered && isValidStudentName(entered)) {
+      p.name = entered.trim();
+      saveState();
+      renderHud();
+      renderProfile();
+    } else {
+      return;
+    }
+  }
   const totalStars = Object.values(p.stars || {}).reduce((a,b)=>a+b, 0);
   const completedStages = [1, 2, 3, 4].filter(id => (p.stars[id] || 0) >= 1).length;
 
